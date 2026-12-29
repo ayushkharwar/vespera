@@ -41,7 +41,7 @@ Scenic Cruise follows the right lane at 24 m/s and shifts automatically. Any dri
 - `src/vehicle/cruise.ts`: Scenic Cruise PD controller and automatic shift policy.
 - `src/vehicle/huayra.ts`: procedural fan model with the `HuayraRoadster` node and material slot contract.
 - `src/world/*`: terrain, road, water, scatter, sky and sun cascade.
-- `src/render/*`: WebGPU renderer setup, materials, passes.
+- `src/render/*`: WebGPU renderer setup, TSL car and world materials, procedural environment map, passes.
 - `src/ui/hud.ts`, `index.html`: loader, error panel, HUD.
 - `tests/*.test.mjs`: route and vehicle tests. Run with `npm test`.
 
@@ -55,4 +55,4 @@ On this machine, Chromium 151 (the work order's `chromium-1234` build) has a GPU
 
 ## Not included yet (M3 and later)
 
-TSL car paint lookdev, tyre tread detail, road wear, cloud deck, quality switching at runtime, temporal accumulation, capture film, audio, and settings.
+Road wear, cloud deck, quality switching at runtime, temporal accumulation, capture film, audio, and settings.

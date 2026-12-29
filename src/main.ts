@@ -3,7 +3,7 @@ import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { GameLoop } from './core/loop';
 import { Input } from './core/input';
 import { QUALITY_BUDGETS, detectQualityTier } from './core/quality';
-import { SLICE_LENGTH, START_STATION, sliceRoute } from './route/slice';
+import { SLICE_LENGTH, START_STATION, SUN_DIRECTION, sliceRoute } from './route/slice';
 import type { StationPose } from './route/route';
 import { VehicleSim, clearInputEdges, createEmptyInput } from './vehicle/car';
 import { HUAYRA, SIM_DT } from './vehicle/spec';
@@ -28,6 +28,7 @@ import {
 } from './render/materials';
 import { createHud } from './ui/hud';
 import { FilmCapture } from './capture/film';
+import { createEnvironmentTexture } from './render/environment';
 
 export enum CameraPreset {
   Cinema = 'Cinema',
@@ -116,6 +117,10 @@ async function boot(): Promise<void> {
   const scene = new Scene();
   camera.fov = 58;
   const sky = buildSky(scene, { shadowMapSize: quality.shadowMapSize });
+  // Procedural equirectangular sky for reflections on the car paint, chrome and glass.
+  const environment = createEnvironmentTexture(SUN_DIRECTION);
+  scene.environment = environment;
+  scene.environmentIntensity = 0.4;
   hud.setProgress('Raising sun, analytic sky and haze', 0.28);
   await nextFrame();
 
@@ -149,7 +154,7 @@ async function boot(): Promise<void> {
   await nextFrame();
 
   // ---------------------------------------------------------------- car
-  const model = createHuayraRoadster(createCarMaterials());
+  const model = createHuayraRoadster(createCarMaterials(environment));
   scene.add(model.root);
   hud.setProgress('Assembling Huayra Roadster fan model', 0.84);
   await nextFrame();

@@ -9,6 +9,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
+  LatheGeometry,
   Material,
   Mesh,
   MeshStandardMaterial,
@@ -16,6 +17,7 @@ import {
   SphereGeometry,
   TorusGeometry,
   TubeGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import { HUAYRA } from './spec';
@@ -31,6 +33,10 @@ export interface CarMaterials {
   interior: Material;
   lens: Material;
   lensRear?: Material;
+  /** Optional forged caliper finish; the caliper falls back to `brake`. */
+  caliper?: Material;
+  /** Optional heat-tinted exhaust finish; the tips fall back to `chrome`. */
+  exhaust?: Material;
 }
 
 export interface WheelRig {
@@ -239,6 +245,119 @@ function buildWindscreenGeometry(): BufferGeometry {
   return geo;
 }
 
+/** Cylinder helper with its axis baked along local X so TSL can use polar wheel coordinates. */
+function cylinderX(radiusTop: number, radiusBottom: number, height: number, segments = 24, openEnded = false): CylinderGeometry {
+  const geo = new CylinderGeometry(radiusTop, radiusBottom, height, segments, 1, openEnded);
+  geo.rotateZ(Math.PI / 2);
+  return geo;
+}
+
+/**
+ * Revolves a [radius, outboard] profile around the wheel X axis.
+ * The profile is ordered so LatheGeometry produces outward-facing normals on the +side face.
+ */
+function latheWheel(profile: ReadonlyArray<readonly [number, number]>, side: 1 | -1, segments = 36): LatheGeometry {
+  const pts = profile
+    .slice()
+    .sort((a, b) => (a[1] - b[1]) * side)
+    .map(([r, outboard]) => new Vector2(r, outboard * side));
+  const geo = new LatheGeometry(pts, segments);
+  geo.rotateZ(-Math.PI / 2);
+  return geo;
+}
+
+/** Rounded tyre carcass: bead, bulging sidewall, shoulder and a flat tread band, axis along X. */
+function buildTyreGeometry(radius: number, width: number, rimRadius: number): LatheGeometry {
+  const half = width / 2;
+  const bead = rimRadius * 0.97;
+  const profile: Array<[number, number]> = [
+    [bead, -half * 0.84],
+    [bead + 0.012, -half * 0.94],
+    [radius - 0.05, -half * 1.0],
+    [radius - 0.026, -half * 0.985],
+    [radius - 0.008, -half * 0.9],
+    [radius, -half * 0.78],
+    [radius, -half * 0.4],
+    [radius, 0.0],
+    [radius, half * 0.4],
+    [radius, half * 0.78],
+    [radius - 0.008, half * 0.9],
+    [radius - 0.026, half * 0.985],
+    [radius - 0.05, half * 1.0],
+    [bead + 0.012, half * 0.94],
+    [bead, half * 0.84],
+  ];
+  const geo = new LatheGeometry(profile.map(([r, axial]) => new Vector2(r, axial)), 44);
+  geo.rotateZ(Math.PI / 2);
+  return geo;
+}
+
+/** Forged rim barrel with a drop centre and a flared outer lip, axis along X. */
+function buildRimGeometry(rimRadius: number, width: number, side: 1 | -1): LatheGeometry {
+  const profile: Array<[number, number]> = [
+    [rimRadius * 0.9, -width * 0.42],
+    [rimRadius * 0.93, -width * 0.26],
+    [rimRadius * 0.96, -width * 0.04],
+    [rimRadius * 0.975, width * 0.18],
+    [rimRadius * 0.985, width * 0.3],
+    [rimRadius - 0.012, width * 0.365],
+    [rimRadius + 0.004, width * 0.402],
+  ];
+  return latheWheel(profile, side, 36);
+}
+
+/** Flat-shaded tapered spoke running from the hub radius (r0) to the rim radius (r1) along +Y. */
+function buildSpokeGeometry(
+  r0: number,
+  r1: number,
+  w0: number,
+  w1: number,
+  d0: number,
+  d1: number,
+  x0: number,
+  x1: number,
+): BufferGeometry {
+  const a0 = [x0 + d0 / 2, r0, -w0 / 2];
+  const b0 = [x0 + d0 / 2, r0, w0 / 2];
+  const c0 = [x0 - d0 / 2, r0, -w0 / 2];
+  const d0v = [x0 - d0 / 2, r0, w0 / 2];
+  const a1 = [x1 + d1 / 2, r1, -w1 / 2];
+  const b1 = [x1 + d1 / 2, r1, w1 / 2];
+  const c1 = [x1 - d1 / 2, r1, -w1 / 2];
+  const d1v = [x1 - d1 / 2, r1, w1 / 2];
+  const quad = (p: number[], q: number[], r: number[], s: number[], out: number[]) => {
+    out.push(...p, ...q, ...r, ...p, ...r, ...s);
+  };
+  const positions: number[] = [];
+  quad(a0, a1, b1, b0, positions); // outboard face
+  quad(c0, d0v, d1v, c1, positions); // inboard face
+  quad(b0, b1, d1v, d0v, positions); // trailing edge
+  quad(a0, c0, c1, a1, positions); // leading edge
+  quad(a1, c1, d1v, b1, positions); // rim end
+  quad(a0, b0, d0v, c0, positions); // hub end
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Exhaust shell and rolled lip, axis along local +Z so the heat tint reads from inlet to tip. */
+function buildExhaustTipGeometry(): { shell: LatheGeometry; lip: TorusGeometry } {
+  const profile: Array<[number, number]> = [
+    [0.036, 0.0],
+    [0.038, 0.03],
+    [0.04, 0.115],
+    [0.043, 0.16],
+    [0.046, 0.18],
+    [0.048, 0.19],
+  ];
+  const shell = new LatheGeometry(profile.map(([r, axial]) => new Vector2(r, axial)), 24);
+  shell.rotateX(Math.PI / 2);
+  const lip = new TorusGeometry(0.0445, 0.0055, 8, 24);
+  lip.translate(0, 0, 0.188);
+  return { shell, lip };
+}
+
 function buildWheel(mats: CarMaterials, name: string, isFront: boolean, side: 1 | -1, axleZ: number, trackHalf: number): { rig: WheelRig; group: Group } {
   const radius = isFront ? HUAYRA.frontRadius : HUAYRA.rearRadius;
   const width = isFront ? 0.255 : 0.335;
@@ -251,31 +370,57 @@ function buildWheel(mats: CarMaterials, name: string, isFront: boolean, side: 1 
   spin.name = 'Spin';
   group.add(spin);
 
-  // Tyre: rounded shoulder cylinder + tread band.
-  const tyre = mesh(spin, 'Tyre', new CylinderGeometry(radius, radius, width, 32, 1, false), mats.rubber);
-  tyre.rotation.z = Math.PI / 2;
-  // Sidewall shoulders (subtle rounded edge).
-  const shoulder = new TorusGeometry(radius - 0.035, 0.035, 8, 32);
-  shoulder.rotateY(Math.PI / 2);
-  const s1 = mesh(spin, 'TyreShoulderOuter', shoulder, mats.rubber);
-  s1.position.x = side * (width / 2 - 0.02);
-  const s2 = mesh(spin, 'TyreShoulderInner', shoulder, mats.rubber);
-  s2.position.x = -side * (width / 2 - 0.02);
+  // Tyre: rounded sidewall carcass with a flat tread band. Tread pattern comes from the TSL rubber material.
+  mesh(spin, 'Tyre', buildTyreGeometry(radius, width, rimRadius), mats.rubber);
 
-  // Forged rim barrel, hub and five spokes.
-  const rim = mesh(spin, 'Rim', new CylinderGeometry(rimRadius, rimRadius, width * 0.86, 28), mats.rim);
-  rim.rotation.z = Math.PI / 2;
-  const hub = mesh(spin, 'RimHub', new CylinderGeometry(rimRadius * 0.28, rimRadius * 0.28, width * 0.95, 16), mats.chrome);
-  hub.rotation.z = Math.PI / 2;
-  for (let s = 0; s < 5; s++) {
-    const spoke = mesh(spin, 'RimSpoke', new BoxGeometry(width * 0.5, rimRadius * 1.86, 0.05), mats.rim);
-    spoke.rotation.x = (s / 5) * Math.PI * 2;
+  // Forged rim barrel, rolled lip, dark inner barrel and a forged hub with centre cap and lug bolts.
+  mesh(spin, 'Rim', buildRimGeometry(rimRadius, width, side), mats.rim);
+  const lipGeo = new TorusGeometry(rimRadius + 0.001, 0.0075, 8, 44);
+  lipGeo.rotateY(Math.PI / 2);
+  const lip = mesh(spin, 'RimLip', lipGeo, mats.rim);
+  lip.position.x = side * width * 0.402;
+  const barrelBack = mesh(spin, 'RimBarrelBack', cylinderX(rimRadius * 0.9, rimRadius * 0.9, 0.012, 32), mats.carbon, false);
+  barrelBack.position.x = -side * width * 0.25;
+
+  const hub = mesh(spin, 'RimHub', cylinderX(rimRadius * 0.22, rimRadius * 0.25, 0.055, 24), mats.rim);
+  hub.position.x = side * width * 0.3;
+  const centreCap = mesh(spin, 'RimCenterCap', cylinderX(rimRadius * 0.1, rimRadius * 0.12, 0.014, 20), mats.chrome);
+  centreCap.position.x = side * (width * 0.3 + 0.0345);
+  const lugGeo = cylinderX(0.0075, 0.0075, 0.012, 10);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + Math.PI / 10;
+    const lug = mesh(spin, 'LugBolt', lugGeo, mats.chrome, false);
+    lug.position.set(side * (width * 0.3 + 0.0315), Math.cos(a) * rimRadius * 0.175, Math.sin(a) * rimRadius * 0.175);
   }
-  // Brake disc spins with the wheel; the caliper is fixed to the upright.
-  const disc = mesh(spin, 'BrakeDisc', new CylinderGeometry(radius * 0.54, radius * 0.54, 0.035, 28), mats.brake);
-  disc.rotation.z = Math.PI / 2;
-  const caliper = mesh(group, 'Caliper', new BoxGeometry(width * 0.36, 0.15, 0.19), mats.brake, false);
-  caliper.position.set(side * width * 0.24, 0.06, 0.12 * side);
+
+  // Five split spokes: each pair fans apart from the hub and merges into the rim lip.
+  const spokeGeo = buildSpokeGeometry(
+    rimRadius * 0.17,
+    rimRadius - 0.008,
+    0.026,
+    0.038,
+    0.05,
+    0.026,
+    side * (width * 0.4 - 0.025),
+    side * (width * 0.385 - 0.013),
+  );
+  for (let s = 0; s < 5; s++) {
+    const base = (s / 5) * Math.PI * 2;
+    for (const split of [-1, 1]) {
+      const spoke = mesh(spin, 'RimSpoke', spokeGeo, mats.rim);
+      spoke.rotation.x = base + split * 0.125;
+    }
+  }
+
+  // Brake disc and hat spin with the wheel; the caliper is fixed to the upright.
+  const disc = mesh(spin, 'BrakeDisc', cylinderX(radius * 0.55, radius * 0.55, 0.032, 36), mats.brake);
+  disc.position.x = 0;
+  const hat = mesh(spin, 'BrakeHat', cylinderX(radius * 0.2, radius * 0.23, 0.055, 24), mats.brake);
+  hat.position.x = side * 0.038;
+  const caliperGeo = new BoxGeometry(0.075, 0.09, 0.1);
+  caliperGeo.translate(side * 0.008, radius * 0.5, 0);
+  const caliper = mesh(group, 'Caliper', caliperGeo, mats.caliper ?? mats.brake, false);
+  caliper.rotation.x = side * 0.62;
 
   return { rig: { steer: group, spin, isFront, radius }, group };
 }
@@ -359,16 +504,29 @@ export function createHuayraRoadster(mats: CarMaterials): HuayraModel {
   }
   box(chromeTrim, 'WindscreenHeader', [1.22, 0.03, 0.035], mats.chrome, [0, 1.07, -0.31]);
   box(chromeTrim, 'SteeringColumn', [0.05, 0.05, 0.26], mats.chrome, [-0.36, 0.93, -0.5], [0.45, 0, 0]);
-  // Central quad exhaust cluster, 2x2.
-  for (const ex of [-0.058, 0.058]) {
-    for (const ey of [0.565, 0.665]) {
-      const tip = mesh(chromeTrim, 'ExhaustTip', new CylinderGeometry(0.045, 0.05, 0.18, 18, 1, true), mats.chrome);
-      tip.rotation.x = Math.PI / 2;
-      tip.position.set(ex, ey, 2.3);
-      const inner = mesh(chromeTrim, 'ExhaustInner', new CylinderGeometry(0.036, 0.036, 0.02, 16), mats.carbon, false);
-      inner.rotation.x = Math.PI / 2;
-      inner.position.set(ex, ey, 2.33);
-    }
+  // Central quad exhaust cluster, 2x2, with the upper pair staggered back and each tip angled up and out.
+  const exhaustMat = mats.exhaust ?? mats.chrome;
+  const exhaustTipGeo = buildExhaustTipGeometry();
+  const exhaustBoreGeo = new CylinderGeometry(0.037, 0.031, 0.16, 20);
+  exhaustBoreGeo.rotateX(Math.PI / 2);
+  exhaustBoreGeo.translate(0, 0, 0.075);
+  const exhaustTips: Array<{ x: number; y: number; z: number; side: 1 | -1 }> = [
+    { x: -0.066, y: 0.552, z: 2.212, side: -1 },
+    { x: 0.066, y: 0.552, z: 2.212, side: 1 },
+    { x: -0.06, y: 0.668, z: 2.23, side: -1 },
+    { x: 0.06, y: 0.668, z: 2.23, side: 1 },
+  ];
+  for (const t of exhaustTips) {
+    const tilt: [number, number, number] = [-0.06, t.side * 0.05, 0];
+    const tip = mesh(chromeTrim, 'ExhaustTip', exhaustTipGeo.shell, exhaustMat);
+    tip.position.set(t.x, t.y, t.z);
+    tip.rotation.set(tilt[0], tilt[1], tilt[2]);
+    const lip = mesh(chromeTrim, 'ExhaustLip', exhaustTipGeo.lip, exhaustMat);
+    lip.position.set(t.x, t.y, t.z);
+    lip.rotation.set(tilt[0], tilt[1], tilt[2]);
+    const inner = mesh(chromeTrim, 'ExhaustInner', exhaustBoreGeo, mats.carbon, false);
+    inner.position.set(t.x, t.y, t.z);
+    inner.rotation.set(tilt[0], tilt[1], tilt[2]);
   }
   // Fuel filler caps on the rear haunches.
   for (const s of [-1, 1]) {
@@ -381,26 +539,55 @@ export function createHuayraRoadster(mats: CarMaterials): HuayraModel {
   const lightsFront = new Group();
   lightsFront.name = 'LightsFront';
   body.add(lightsFront);
+  const projectorGeo = new SphereGeometry(0.032, 14, 10);
+  const drlGeo = new TorusGeometry(0.08, 0.0065, 8, 24, Math.PI * 0.85);
+  drlGeo.rotateZ(Math.PI * 1.05);
+  const headlightBezelGeo = new TorusGeometry(0.1, 0.006, 8, 30);
   for (const s of [-1, 1]) {
-    const lens = mesh(lightsFront, 'Headlight', new SphereGeometry(0.105, 18, 12), mats.lens, false);
-    lens.scale.set(1.25, 0.5, 0.35);
-    lens.position.set(s * 0.62, 0.555, -2.16);
+    const housing = mesh(lightsFront, 'HeadlightHousing', new SphereGeometry(0.112, 20, 12), mats.carbon, false);
+    housing.scale.set(1.32, 0.56, 0.42);
+    housing.position.set(s * 0.62, 0.552, -2.145);
+    housing.rotation.set(0, s * -0.28, s * 0.12);
+    const lens = mesh(lightsFront, 'Headlight', new SphereGeometry(0.1, 20, 12), mats.lens, false);
+    lens.scale.set(1.25, 0.5, 0.32);
+    lens.position.set(s * 0.62, 0.555, -2.168);
     lens.rotation.set(0, s * -0.28, s * 0.12);
-    const drl = mesh(lightsFront, 'Drl', new BoxGeometry(0.2, 0.022, 0.03), mats.lens, false);
-    drl.position.set(s * 0.62, 0.455, -2.2);
-    drl.rotation.y = s * -0.28;
+    const bezel = mesh(lightsFront, 'HeadlightBezel', headlightBezelGeo, mats.chrome, false);
+    bezel.scale.set(1.29, 0.54, 1.0);
+    bezel.position.set(s * 0.62, 0.553, -2.17);
+    bezel.rotation.set(0, s * -0.28, s * 0.12);
+    for (const off of [-0.043, 0.043]) {
+      const projector = mesh(lightsFront, 'HeadlightProjector', projectorGeo, mats.lens, false);
+      projector.scale.set(1.0, 1.0, 0.45);
+      projector.position.set(s * 0.62 + off, 0.562, -2.186);
+      projector.rotation.set(0, s * -0.28, s * 0.12);
+    }
+    const drl = mesh(lightsFront, 'Drl', drlGeo, mats.lens, false);
+    drl.scale.set(1.32, 0.62, 1.0);
+    drl.position.set(s * 0.62, 0.556, -2.202);
+    drl.rotation.set(0, s * -0.28, s * 0.12);
   }
   const lightsRear = new Group();
   lightsRear.name = 'LightsRear';
   body.add(lightsRear);
   const rearLens = mats.lensRear ?? mats.lens;
+  const tailHousingGeo = cylinderX(0.068, 0.068, 0.04, 24);
+  const tailLensGeo = cylinderX(0.058, 0.058, 0.032, 24);
+  const tailCoreGeo = cylinderX(0.016, 0.016, 0.012, 16);
+  const tailRingGeo = new TorusGeometry(0.038, 0.007, 8, 24);
   for (const s of [-1, 1]) {
     for (let i = 0; i < 2; i++) {
-      const tail = mesh(lightsRear, 'Taillight', new CylinderGeometry(0.058, 0.058, 0.03, 20), rearLens, false);
-      tail.rotation.x = Math.PI / 2;
-      tail.position.set(s * (0.54 + i * 0.16), 0.64, 2.262);
+      const cx = s * (0.54 + i * 0.16);
+      const housing = mesh(lightsRear, 'TaillightHousing', tailHousingGeo, mats.carbon, false);
+      housing.position.set(cx, 0.64, 2.305);
+      const tail = mesh(lightsRear, 'Taillight', tailLensGeo, rearLens, false);
+      tail.position.set(cx, 0.64, 2.326);
+      const ring = mesh(lightsRear, 'TaillightRing', tailRingGeo, rearLens, false);
+      ring.position.set(cx, 0.64, 2.343);
+      const core = mesh(lightsRear, 'TaillightCore', tailCoreGeo, mats.chrome, false);
+      core.position.set(cx, 0.64, 2.345);
     }
-    box(lightsRear, 'RearReflector', [0.22, 0.035, 0.02], rearLens, [s * 0.62, 0.36, 2.245], [0, 0, 0]);
+    box(lightsRear, 'RearReflector', [0.16, 0.022, 0.012], rearLens, [s * 0.55, 0.37, 2.322], [0, 0, 0]);
   }
 
   // Interior: tan leather seats, dash, console, steering wheel.
@@ -424,6 +611,8 @@ export function createHuayraRoadster(mats: CarMaterials): HuayraModel {
     box(seats, 'Headrest', [0.24, 0.14, 0.1], mats.interior, [s * 0.35, 1.33, 0.37], [0.22, 0, 0]);
     box(seats, 'SeatBolsterLeft', [0.06, 0.1, 0.5], mats.interior, [s * 0.35 - 0.2, 0.93, 0.02]);
     box(seats, 'SeatBolsterRight', [0.06, 0.1, 0.5], mats.interior, [s * 0.35 + 0.2, 0.93, 0.02]);
+    box(seats, 'SeatShell', [0.4, 0.5, 0.035], mats.carbon, [s * 0.35, 1.092, 0.228], [0.22, 0, 0]);
+    box(interior, 'DoorCard', [0.03, 0.22, 0.8], mats.interior, [s * 0.79, 0.84, -0.04]);
   }
   // Driver rig (left-hand drive): steering wheel group.
   const steeringWheel = new Group();
@@ -489,6 +678,8 @@ export function createFallbackMaterials(): CarMaterials {
     interior: new MeshStandardMaterial({ color: 0xb58554, roughness: 0.72 }),
     lens: new MeshStandardMaterial({ color: 0xfff4d6, emissive: 0xfff0c0, emissiveIntensity: 1.2, roughness: 0.2 }),
     lensRear: new MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff1a10, emissiveIntensity: 1.4, roughness: 0.25 }),
+    caliper: new MeshStandardMaterial({ color: 0xb85a26, metalness: 0.6, roughness: 0.36 }),
+    exhaust: new MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.95, roughness: 0.18 }),
   };
 }
 

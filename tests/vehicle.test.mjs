@@ -5,6 +5,9 @@ import { CAUSEWAY_START } from '../src/route/slice.ts';
 import { HUAYRA, SIM_DT, maxSteerAngle } from '../src/vehicle/spec.ts';
 import { VehicleSim, createEmptyInput, clearInputEdges } from '../src/vehicle/car.ts';
 import { applyWheelRig, createFallbackMaterials, createHuayraRoadster } from '../src/vehicle/huayra.ts';
+import { createCarMaterials } from '../src/render/materials.ts';
+import { createEnvironmentTexture } from '../src/render/environment.ts';
+import { DataTexture, DoubleSide, EquirectangularReflectionMapping, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
 
 const run = (sim, input, steps) => {
   for (let i = 0; i < steps; i++) sim.step(SIM_DT, input);
@@ -368,6 +371,51 @@ test('Huayra Roadster procedural model satisfies the asset contract', () => {
   assert.ok(Math.abs(rr.position.x - 0.835) < 1e-9);
   assert.ok(Math.abs(rr.position.z - 1.3975) < 1e-9);
   assert.ok(Math.abs(rr.position.y - 0.355) < 1e-9);
+});
+
+test('Lookdev material slots, optional caliper/exhaust and environment texture hold the contract', () => {
+  const mats = createCarMaterials();
+  const slots = ['paint', 'carbon', 'glass', 'chrome', 'rubber', 'rim', 'brake', 'interior', 'lens', 'lensRear', 'caliper', 'exhaust'];
+  for (const slot of slots) assert.ok(mats[slot], `missing lookdev slot ${slot}`);
+  assert.ok(mats.paint instanceof MeshPhysicalNodeMaterial);
+  assert.ok(mats.carbon instanceof MeshPhysicalNodeMaterial);
+  assert.ok(mats.glass instanceof MeshPhysicalNodeMaterial);
+  assert.ok(mats.paint.colorNode && mats.paint.roughnessNode && mats.paint.clearcoatNode && mats.paint.clearcoatRoughnessNode);
+  assert.ok(mats.carbon.colorNode && mats.carbon.roughnessNode && mats.carbon.clearcoatNode);
+  assert.equal(mats.glass.transparent, true);
+  assert.equal(mats.glass.depthWrite, false);
+  assert.equal(mats.glass.side, DoubleSide);
+  assert.equal(mats.glass.transmission, 0);
+  assert.ok(mats.glass.opacityNode, 'glass exposes a Fresnel opacity node');
+  const model = createHuayraRoadster(mats);
+  assert.equal(model.root.getObjectByName('Caliper').material, mats.caliper);
+  assert.equal(model.root.getObjectByName('ExhaustTip').material, mats.exhaust);
+  assert.ok(model.root.getObjectByName('WheelFL').getObjectByName('RimSpoke'));
+  const fb = createFallbackMaterials();
+  assert.ok(fb.caliper && fb.exhaust, 'fallback keeps optional slots');
+
+  const env = createEnvironmentTexture({ x: -0.42, y: 0.62, z: 0.66 });
+  assert.ok(env instanceof DataTexture);
+  assert.equal(env.mapping, EquirectangularReflectionMapping);
+  assert.equal(env.colorSpace, SRGBColorSpace);
+  assert.equal(env.image.width, 256);
+  assert.equal(env.image.height, 128);
+  assert.ok(env.version > 0, 'needsUpdate marks the environment texture dirty');
+  const rowMean = (row) => {
+    const d = env.image.data;
+    const sum = [0, 0, 0];
+    for (let x = 0; x < env.image.width; x++) {
+      const i = (row * env.image.width + x) * 4;
+      sum[0] += d[i];
+      sum[1] += d[i + 1];
+      sum[2] += d[i + 2];
+    }
+    return sum.map((v) => v / env.image.width);
+  };
+  const zenith = rowMean(env.image.height - 1);
+  const nadir = rowMean(0);
+  assert.ok(zenith[2] > zenith[0] + 15, `zenith row is blue (${zenith.map((v) => v.toFixed(0))})`);
+  assert.ok(nadir[0] + nadir[1] + nadir[2] < 90, `nadir row is dark ground (${nadir.map((v) => v.toFixed(0))})`);
 });
 
 test('car world pose sits on the road surface for every station and heading', () => {
