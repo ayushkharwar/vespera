@@ -30,6 +30,7 @@ interface RibbonOptions {
 function buildRibbon(opts: RibbonOptions): BufferGeometry {
   const step = opts.step ?? 2;
   const positions: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
   let base = 0;
   for (const [from, to] of opts.ranges) {
@@ -43,6 +44,8 @@ function buildRibbon(opts: RibbonOptions): BufferGeometry {
       const offR = opts.offset + opts.halfWidth;
       positions.push(p.x + rx * offL, p.y + opts.yLift, p.z + rz * offL);
       positions.push(p.x + rx * offR, p.y + opts.yLift, p.z + rz * offR);
+      // u across the ribbon width (0 = left, 1 = right), v along the route station in metres.
+      uvs.push(0, s, 1, s);
     }
     for (let i = 0; i < segs; i++) {
       const l0 = base + i * 2;
@@ -55,6 +58,7 @@ function buildRibbon(opts: RibbonOptions): BufferGeometry {
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;

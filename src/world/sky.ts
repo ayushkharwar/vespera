@@ -30,9 +30,10 @@ export interface SkyOptions {
 
 export function buildSky(scene: Scene, options: SkyOptions): SkySystem {
   const sunDirection = new Vector3(SUN_DIRECTION.x, SUN_DIRECTION.y, SUN_DIRECTION.z).normalize();
-  const fogColor = new Color(0xb4c1cb);
-  scene.background = new Color(0x9fb3c4);
-  const fog = new FogExp2(fogColor, 0.0011);
+  // Warm haze matched to the analytic horizon, at a density that keeps the snow rim readable.
+  const fogColor = new Color().setRGB(0.8, 0.64, 0.5);
+  scene.background = new Color(0xcbb7a5);
+  const fog = new FogExp2(fogColor, 0.00092);
   scene.fog = fog;
 
   const dome = new Mesh(new SphereGeometry(3600, 40, 24), createSkyMaterial(SUN_DIRECTION));

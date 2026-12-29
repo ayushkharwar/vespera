@@ -1,7 +1,7 @@
 {
   "rtx_adapter": {
     "name": "rtx_adapter",
-    "url": "http://127.0.0.1:43535/?quality=high",
+    "url": "http://127.0.0.1:38723/?quality=high",
     "console": [
       {
         "type": "info",
@@ -10586,6 +10586,838 @@
       {
         "type": "error",
         "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
       }
     ],
     "page_errors": [],
@@ -10609,30 +11441,30 @@
       "tussocks": 1150,
       "pines": 58,
       "shadowMapSize": 2048,
-      "scenePassMs": 6.199999995529652
+      "scenePassMs": 6.300000004470348
     },
     "state_live": {
-      "s": 515.8133020954242,
-      "speed": 17.17312186896175,
-      "speedKmh": 61.823238728262304,
-      "gear": 2,
-      "rpm": 3945.692366464388,
-      "lateralOffset": 1.0995656858803777,
-      "yaw": -2.914272069868253e-06,
+      "s": 535.1310129618288,
+      "speed": 23.074139767471276,
+      "speedKmh": 83.0669031628966,
+      "gear": 3,
+      "rpm": 4016.4119394022205,
+      "lateralOffset": 1.0996895908565723,
+      "yaw": -7.76161964846486e-06,
       "cruise": true,
-      "steering": -1.5760502327276924e-05,
-      "steerAngle": -2.0887806829203032e-06,
-      "wheelSpinFront": 49.450888591407924,
+      "steering": -4.5896409283744064e-08,
+      "steerAngle": -3.3697602977419225e-09,
+      "wheelSpinFront": 106.2676852585333,
       "paused": false,
       "camera": "Chase",
-      "frameMs": 16.661780949932957,
-      "fps": 60.01759373772248,
+      "frameMs": 16.661808146258082,
+      "fps": 60.01749577368532,
       "backend": "WebGPU",
       "adapterInfo": "nvidia \u00b7 lovelace"
     },
     "hud": {
-      "speed": "062",
-      "gear": "2",
+      "speed": "083",
+      "gear": "3",
       "mode": "Scenic Cruise",
       "fps": "60",
       "frame": "16.7 ms",
@@ -10649,21 +11481,21 @@
     ],
     "manual_after_W": {
       "state": {
-        "s": 593.894349530947,
-        "speed": 30.087623658999302,
-        "speedKmh": 108.31544517239749,
+        "s": 615.0200633677197,
+        "speed": 29.906586392267755,
+        "speedKmh": 107.66371101216392,
         "gear": 3,
-        "rpm": 5232.31993023208,
-        "lateralOffset": 1.0999953814761834,
-        "yaw": -3.572678023732048e-06,
+        "rpm": 5200.792746802494,
+        "lateralOffset": 1.1000090247816785,
+        "yaw": -1.5326498165890113e-06,
         "cruise": false,
         "steering": 0,
         "steerAngle": 0,
-        "wheelSpinFront": 279.1010281114219,
+        "wheelSpinFront": 341.235480572427,
         "paused": false,
         "camera": "Chase",
-        "frameMs": 16.66835424608499,
-        "fps": 59.9939253291834,
+        "frameMs": 16.669259739392167,
+        "fps": 59.99066639035191,
         "backend": "WebGPU",
         "adapterInfo": "nvidia \u00b7 lovelace"
       },
@@ -10681,10 +11513,10 @@
       "paused": false,
       "overlayVisible": false
     },
-    "canvas_swapchain_gpu_errors": 536,
+    "canvas_swapchain_gpu_errors": 588,
     "console_summary": {
-      "total_messages": 2646,
-      "error_count": 2144,
+      "total_messages": 2854,
+      "error_count": 2352,
       "warning_count": 501,
       "unique_errors": [
         "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n",
@@ -10699,7 +11531,7 @@
   },
   "visual_swiftshader": {
     "name": "visual_swiftshader_adapter",
-    "url": "http://127.0.0.1:43535/?quality=high",
+    "url": "http://127.0.0.1:38723/?quality=high",
     "console": [
       {
         "type": "info",
@@ -10728,39 +11560,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              131.1,
-              130.0,
-              157.2
+              169.9,
+              159.6,
+              167.9
             ],
-            "sd": 9.7
+            "sd": 19.4
           },
           "upper_mid": {
             "mean": [
-              141.5,
-              142.2,
-              149.4
+              152.7,
+              142.9,
+              139.8
             ],
-            "sd": 36.4
+            "sd": 39.5
           },
           "center": {
             "mean": [
-              81.4,
-              85.4,
-              98.8
+              86.6,
+              86.2,
+              95.2
             ],
-            "sd": 51.8
+            "sd": 52.6
           },
           "lower": {
             "mean": [
-              40.6,
-              39.7,
-              43.1
+              34.6,
+              33.5,
+              37.2
             ],
-            "sd": 16.8
+            "sd": 16.2
           }
         },
-        "blue_paint_pixels": 8572,
-        "bright_pixels": 528
+        "blue_paint_pixels": 4558,
+        "bright_pixels": 632
       },
       "causeway_chase": {
         "size": [
@@ -10770,39 +11602,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              123.7,
-              124.3,
-              154.5
+              161.9,
+              153.1,
+              164.6
             ],
-            "sd": 9.1
+            "sd": 23.8
           },
           "upper_mid": {
             "mean": [
-              138.2,
-              137.5,
-              145.4
+              149.9,
+              139.6,
+              137.3
             ],
-            "sd": 35.2
+            "sd": 39.4
           },
           "center": {
             "mean": [
-              83.5,
+              88.1,
               85.0,
-              91.5
+              86.8
             ],
-            "sd": 49.6
+            "sd": 51.1
           },
           "lower": {
             "mean": [
-              47.4,
-              44.8,
-              45.4
+              50.1,
+              46.9,
+              46.6
             ],
-            "sd": 11.1
+            "sd": 22.0
           }
         },
-        "blue_paint_pixels": 6402,
-        "bright_pixels": 498
+        "blue_paint_pixels": 2362,
+        "bright_pixels": 605
       },
       "causeway_cinema": {
         "size": [
@@ -10812,39 +11644,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              99.1,
-              99.1,
-              105.1
+              108.2,
+              99.8,
+              97.1
             ],
-            "sd": 27.3
+            "sd": 35.5
           },
           "upper_mid": {
             "mean": [
-              85.6,
-              83.5,
-              84.5
+              88.4,
+              82.3,
+              78.6
             ],
-            "sd": 36.3
+            "sd": 37.3
           },
           "center": {
             "mean": [
-              47.7,
-              51.1,
-              65.1
+              52.6,
+              53.8,
+              64.7
             ],
-            "sd": 49.0
+            "sd": 47.4
           },
           "lower": {
             "mean": [
-              61.8,
-              81.0,
-              99.3
+              65.0,
+              79.7,
+              89.3
             ],
-            "sd": 22.6
+            "sd": 32.2
           }
         },
-        "blue_paint_pixels": 11284,
-        "bright_pixels": 44
+        "blue_paint_pixels": 9749,
+        "bright_pixels": 49
       },
       "causeway_bonnet": {
         "size": [
@@ -10854,39 +11686,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              87.7,
-              97.5,
-              140.7
+              100.0,
+              101.8,
+              137.7
             ],
-            "sd": 8.2
+            "sd": 13.6
           },
           "upper_mid": {
             "mean": [
-              130.7,
-              129.7,
-              147.7
+              150.5,
+              140.8,
+              147.4
             ],
-            "sd": 24.3
+            "sd": 31.6
           },
           "center": {
             "mean": [
-              82.6,
-              81.0,
-              85.0
+              87.5,
+              82.1,
+              81.7
             ],
-            "sd": 42.8
+            "sd": 45.9
           },
           "lower": {
             "mean": [
-              73.4,
-              95.7,
-              174.5
+              78.1,
+              96.8,
+              172.9
             ],
-            "sd": 26.6
+            "sd": 26.8
           }
         },
-        "blue_paint_pixels": 16585,
-        "bright_pixels": 373
+        "blue_paint_pixels": 10489,
+        "bright_pixels": 544
       },
       "causeway_driver": {
         "size": [
@@ -10896,39 +11728,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              78.8,
-              90.9,
-              136.9
+              89.9,
+              93.9,
+              132.9
             ],
-            "sd": 8.1
+            "sd": 9.8
           },
           "upper_mid": {
             "mean": [
-              129.6,
-              128.4,
-              150.0
+              149.1,
+              139.9,
+              151.0
             ],
-            "sd": 23.3
+            "sd": 29.4
           },
           "center": {
             "mean": [
-              73.1,
-              69.3,
-              72.9
+              77.3,
+              70.6,
+              71.1
             ],
-            "sd": 59.9
+            "sd": 62.5
           },
           "lower": {
             "mean": [
-              15.6,
+              15.8,
               15.5,
-              20.6
+              20.1
             ],
-            "sd": 31.3
+            "sd": 31.4
           }
         },
-        "blue_paint_pixels": 13542,
-        "bright_pixels": 478
+        "blue_paint_pixels": 5897,
+        "bright_pixels": 785
       },
       "shore_cinema": {
         "size": [
@@ -10938,39 +11770,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              88.3,
-              79.3,
-              72.0
+              85.1,
+              76.0,
+              68.1
             ],
-            "sd": 0.9
+            "sd": 1.6
           },
           "upper_mid": {
             "mean": [
-              79.2,
-              72.1,
-              68.3
+              74.8,
+              67.6,
+              62.9
             ],
-            "sd": 16.8
+            "sd": 19.7
           },
           "center": {
             "mean": [
-              53.6,
-              54.0,
-              66.2
+              49.5,
+              50.2,
+              63.0
             ],
-            "sd": 36.8
+            "sd": 34.7
           },
           "lower": {
             "mean": [
-              55.4,
-              47.4,
-              39.5
+              51.4,
+              49.0,
+              50.9
             ],
-            "sd": 25.5
+            "sd": 18.6
           }
         },
-        "blue_paint_pixels": 6467,
-        "bright_pixels": 27
+        "blue_paint_pixels": 6535,
+        "bright_pixels": 30
       },
       "shore_chase_bend": {
         "size": [
@@ -10980,39 +11812,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              123.4,
-              124.0,
-              154.4
+              147.1,
+              141.8,
+              159.8
             ],
-            "sd": 9.4
+            "sd": 14.1
           },
           "upper_mid": {
             "mean": [
-              106.6,
-              102.6,
-              105.3
+              110.9,
+              102.9,
+              100.5
             ],
-            "sd": 44.6
+            "sd": 47.1
           },
           "center": {
             "mean": [
-              60.1,
-              57.7,
-              59.8
+              58.3,
+              55.2,
+              56.0
             ],
-            "sd": 23.1
+            "sd": 23.4
           },
           "lower": {
             "mean": [
-              41.5,
-              40.4,
-              42.8
+              43.5,
+              41.9,
+              43.4
             ],
-            "sd": 11.3
+            "sd": 24.6
           }
         },
-        "blue_paint_pixels": 1129,
-        "bright_pixels": 351
+        "blue_paint_pixels": 818,
+        "bright_pixels": 604
       },
       "approach_drone": {
         "size": [
@@ -11022,39 +11854,39 @@
         "regions": {
           "sky_top": {
             "mean": [
-              79.1,
-              72.2,
-              68.4
+              78.8,
+              71.1,
+              65.5
             ],
-            "sd": 14.4
+            "sd": 14.9
           },
           "upper_mid": {
             "mean": [
-              70.2,
+              71.0,
               64.3,
-              60.3
+              58.5
             ],
             "sd": 14.4
           },
           "center": {
             "mean": [
-              62.7,
-              59.8,
-              62.4
+              62.2,
+              58.8,
+              61.2
             ],
-            "sd": 29.3
+            "sd": 30.0
           },
           "lower": {
             "mean": [
-              54.6,
-              50.9,
-              50.1
+              53.9,
+              49.8,
+              48.1
             ],
-            "sd": 16.0
+            "sd": 20.8
           }
         },
-        "blue_paint_pixels": 1563,
-        "bright_pixels": 240
+        "blue_paint_pixels": 1673,
+        "bright_pixels": 96
       },
       "paused_overlay": {
         "size": [
@@ -11064,38 +11896,38 @@
         "regions": {
           "sky_top": {
             "mean": [
-              61.0,
-              61.8,
-              77.5
+              73.2,
+              70.3,
+              80.0
             ],
-            "sd": 4.3
+            "sd": 9.6
           },
           "upper_mid": {
             "mean": [
-              63.4,
-              64.5,
-              70.7
+              68.4,
+              65.1,
+              66.9
             ],
-            "sd": 18.0
+            "sd": 19.6
           },
           "center": {
             "mean": [
-              37.9,
-              40.4,
-              48.5
+              40.8,
+              41.3,
+              47.4
             ],
-            "sd": 24.5
+            "sd": 25.2
           },
           "lower": {
             "mean": [
-              26.5,
-              26.5,
-              30.1
+              21.3,
+              21.3,
+              24.7
             ],
-            "sd": 12.8
+            "sd": 8.3
           }
         },
-        "blue_paint_pixels": 1350,
+        "blue_paint_pixels": 1428,
         "bright_pixels": 54
       }
     },
@@ -11112,25 +11944,25 @@
         "tussocks": 1150,
         "pines": 58,
         "shadowMapSize": 2048,
-        "scenePassMs": 11
+        "scenePassMs": 7.600000001490116
       }
     },
     "state_shore_live": {
-      "s": 502.151557649142,
-      "speed": 7.861988114124021,
-      "speedKmh": 28.303157210846475,
+      "s": 501.3271558015382,
+      "speed": 6.752874231883995,
+      "speedKmh": 24.310347234782384,
       "gear": 1,
-      "rpm": 2723.7797701686113,
-      "lateralOffset": 1.0996777338021175,
-      "yaw": 3.2115257899370066e-05,
+      "rpm": 2337.503255629796,
+      "lateralOffset": 1.0997074258782336,
+      "yaw": 4.0042544661795876e-05,
       "cruise": true,
-      "steering": -4.201818057993797e-05,
-      "steerAngle": -2.3109999318965884e-05,
-      "wheelSpinFront": 9.269287275783466,
+      "steering": -5.772270315688e-05,
+      "steerAngle": -3.1747486736284e-05,
+      "wheelSpinFront": 6.844575957748522,
       "paused": false,
       "camera": "Chase",
-      "frameMs": 57.60968126409918,
-      "fps": 17.358193589298217,
+      "frameMs": 53.32198481651637,
+      "fps": 18.75399056207398,
       "backend": "WebGPU",
       "adapterInfo": "google \u00b7 swiftshader"
     },
@@ -11140,10 +11972,10 @@
     },
     "hud": {
       "speed": "086",
-      "gear": "4",
+      "gear": "3",
       "mode": "Scenic Cruise",
       "fps": "10",
-      "frame": "99.9 ms",
+      "frame": "99.8 ms",
       "camera": "Chase",
       "notice": "Fan-made, non-commercial. Not affiliated with Pagani.",
       "backend": "WebGPU"
@@ -11160,7 +11992,7 @@
   },
   "failure_path": {
     "name": "no_gpu_failure_path",
-    "url": "http://127.0.0.1:43535/?quality=high",
+    "url": "http://127.0.0.1:38723/?quality=high",
     "console": [
       {
         "type": "warning",

@@ -55,4 +55,4 @@ On this machine, Chromium 151 (the work order's `chromium-1234` build) has a GPU
 
 ## Not included yet (M3 and later)
 
-Road wear, cloud deck, quality switching at runtime, temporal accumulation, capture film, audio, and settings.
+Quality switching at runtime, temporal accumulation, capture film, audio, and settings.

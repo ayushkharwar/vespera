@@ -54,17 +54,18 @@ export function createEnvironmentTexture(
   const sunY = sunDirection.y / sunLen;
   const sunZ = sunDirection.z / sunLen;
 
-  const zenith = rgb(0x0a2352);
-  const midSky = rgb(0x2e5f9f);
-  const horizon = rgb(0xc9a98c);
-  const hazeLowColor = rgb(0xf0b184);
-  const hazeHighColor = rgb(0xc3d2dd);
+  const zenith = rgb(0x081d45);
+  const midSky = rgb(0x2c5f9f);
+  const horizon = rgb(0xd2a883);
+  const hazeLowColor = rgb(0xf3b987);
+  const hazeHighColor = rgb(0xbdd2e2);
   const sunColor = rgb(0xfff0cf);
+  const sunScatter = rgb(0xffc58c);
   const mountainDark = rgb(0x1a222c);
   const mountainLight = rgb(0x3a4652);
   const groundMid = rgb(0x151a21);
   const groundDark = rgb(0x090c11);
-  const horizonBase = addScaled(addScaled(horizon, hazeLowColor, 0.42), hazeHighColor, 0.11);
+  const horizonBase = addScaled(addScaled(horizon, hazeLowColor, 0.34), hazeHighColor, 0.12);
 
   const data = new Uint8Array(width * height * 4);
   let offset = 0;
@@ -84,9 +85,10 @@ export function createEnvironmentTexture(
       if (dy > 0) {
         const y = dy;
         const sky = mixRgb(mixRgb(horizon, midSky, Math.pow(y, 0.3)), zenith, Math.pow(y, 0.8));
-        let lit = addScaled(sky, hazeLowColor, Math.pow(1 - y, 18) * 0.42);
-        lit = addScaled(lit, hazeHighColor, Math.pow(1 - y, 4.5) * 0.11);
+        let lit = addScaled(sky, hazeLowColor, Math.pow(1 - y, 16) * 0.34);
+        lit = addScaled(lit, hazeHighColor, Math.pow(1 - y, 4.5) * 0.12);
         const sd = Math.max(0, dx * sunX + dy * sunY + dz * sunZ);
+        lit = addScaled(lit, sunScatter, Math.pow(sd, 5) * (1 - y) * 0.16);
         // Slightly wider than the dome disc so the sun still reads after PMREM filtering.
         const glow = Math.pow(sd, 110) * 0.55 + Math.pow(sd, 9) * 0.16;
         const disc = Math.pow(sd, 1400) * 3.2 + Math.pow(sd, 320) * 0.9;
