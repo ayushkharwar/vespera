@@ -1,0 +1,447 @@
+// Vespera slice entry: boot loader, WebGPU adapter check, world assembly, fixed-step loop, camera rig, HUD.
+import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
+import { GameLoop } from './core/loop';
+import { Input } from './core/input';
+import { QUALITY_BUDGETS, detectQualityTier } from './core/quality';
+import { SLICE_LENGTH, sliceRoute } from './route/slice';
+import type { StationPose } from './route/route';
+import { VehicleSim, clearInputEdges, createEmptyInput } from './vehicle/car';
+import { HUAYRA, SIM_DT } from './vehicle/spec';
+import { applyWheelRig, createHuayraRoadster, type HuayraModel } from './vehicle/huayra';
+import { buildTerrain, terrainHeight } from './world/terrain';
+import { buildRoad } from './world/road';
+import { buildWater } from './world/water';
+import { buildScatter } from './world/scatter';
+import { buildSky } from './world/sky';
+import { BootError, createRenderer, type RendererBundle } from './render/renderer';
+import { RenderPasses } from './render/passes';
+import {
+  createCarMaterials,
+  createConcreteMaterial,
+  createLanePaintMaterial,
+  createPineMaterials,
+  createRoadMaterial,
+  createRockMaterial,
+  createTerrainMaterial,
+  createTussockMaterial,
+  createWaterMaterial,
+} from './render/materials';
+import { createHud } from './ui/hud';
+import { FilmCapture } from './capture/film';
+
+export enum CameraPreset {
+  Cinema = 'Cinema',
+  Chase = 'Chase',
+  Driver = 'Driver',
+  Bonnet = 'Bonnet',
+  Touring = 'Touring',
+  Portrait = 'Portrait',
+  Drone = 'Drone',
+}
+
+const CAMERA_CYCLE: CameraPreset[] = [
+  CameraPreset.Chase,
+  CameraPreset.Cinema,
+  CameraPreset.Bonnet,
+  CameraPreset.Driver,
+  CameraPreset.Touring,
+  CameraPreset.Portrait,
+  CameraPreset.Drone,
+];
+
+export interface VesperaDebug {
+  route: typeof sliceRoute;
+  sim: VehicleSim;
+  model: HuayraModel;
+  quality: string;
+  adapterInfo: string;
+  backend: string;
+  sliceLength: number;
+  cameraPreset: () => string;
+  setCameraPreset: (name: string) => boolean;
+  cycleCamera: () => void;
+  teleport: (s: number, speed?: number, cruise?: boolean) => void;
+  stepSim: (seconds: number) => void;
+  setPaused: (paused: boolean) => void;
+  snapCamera: () => void;
+  renderNow: () => void;
+  state: () => Record<string, number | string | boolean>;
+  world: () => Record<string, number | string>;
+}
+
+declare global {
+  interface Window {
+    __vespera?: VesperaDebug;
+  }
+}
+
+const hud = createHud();
+const film = new FilmCapture();
+void film;
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+
+function describeUnknown(err: unknown): string {
+  if (err instanceof BootError) return err.detail;
+  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  return String(err);
+}
+
+async function boot(): Promise<void> {
+  const quality = QUALITY_BUDGETS[detectQualityTier(window.location.search)];
+
+  hud.setProgress('Checking WebGPU adapter', 0.06);
+  await nextFrame();
+
+  const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
+  if (!canvas) throw new BootError('Canvas element is missing', '#scene was not found in index.html');
+
+  let bundle: RendererBundle;
+  try {
+    bundle = await createRenderer(canvas, quality);
+  } catch (err) {
+    if (err instanceof BootError) {
+      hud.showError(err.title, 'Vespera could not initialize WebGPU on this browser.', err.detail);
+      return;
+    }
+    throw err;
+  }
+  hud.setProgress(`WebGPU ready · ${bundle.adapterInfo}`, 0.18);
+  await nextFrame();
+
+  // ---------------------------------------------------------------- scene + sky
+  const scene = new Scene();
+  camera.fov = 58;
+  const sky = buildSky(scene, { shadowMapSize: quality.shadowMapSize });
+  hud.setProgress('Raising sun, analytic sky and haze', 0.28);
+  await nextFrame();
+
+  // ---------------------------------------------------------------- terrain
+  const terrain = buildTerrain(createTerrainMaterial());
+  scene.add(terrain.mesh);
+  hud.setProgress(`Carving caldera terrain · ${terrain.vertexCount.toLocaleString('en-US')} vertices`, 0.42);
+  await nextFrame();
+
+  // ---------------------------------------------------------------- road + causeway
+  const road = buildRoad({
+    asphalt: createRoadMaterial(),
+    lanePaint: createLanePaintMaterial(),
+    concrete: createConcreteMaterial(),
+  });
+  scene.add(road.group);
+  hud.setProgress(`Paving road ribbon and causeway · ${road.piers} piers`, 0.56);
+  await nextFrame();
+
+  // ---------------------------------------------------------------- water + scatter
+  scene.add(buildWater(createWaterMaterial()));
+  const pineMats = createPineMaterials();
+  const scatter = buildScatter({
+    rock: createRockMaterial(),
+    tussock: createTussockMaterial(),
+    pineTrunk: pineMats.trunk,
+    pineFoliage: pineMats.foliage,
+  });
+  scene.add(scatter.group);
+  hud.setProgress(`Scattering ${scatter.rocks} rocks, ${scatter.tussocks} tussock, ${scatter.pines} pines`, 0.7);
+  await nextFrame();
+
+  // ---------------------------------------------------------------- car
+  const model = createHuayraRoadster(createCarMaterials());
+  scene.add(model.root);
+  hud.setProgress('Assembling Huayra Roadster fan model', 0.84);
+  await nextFrame();
+
+  // ---------------------------------------------------------------- sim + camera
+  const sim = new VehicleSim(sliceRoute, { maxSpeed: HUAYRA.maxSpeedSlice, startCruise: true });
+  const input = new Input();
+  const driveInput = createEmptyInput();
+  const passes = new RenderPasses(bundle.renderer, scene, camera, sky);
+
+  const camPos = new Vector3();
+  const camLook = new Vector3();
+  const desiredPos = new Vector3();
+  const desiredLook = new Vector3();
+  const focus = new Vector3();
+  const carPose: StationPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, altitude: 0, coast: 0, water: 0, snow: 0, forest: 0, rock: 0 };
+  const poseScratch: StationPose = { ...carPose };
+  let cameraPreset = CameraPreset.Chase;
+  let snapCamera = true;
+  let frameEmaMs = 16.7;
+
+  function updateCarTransform(): void {
+    sim.worldPose(carPose, poseScratch);
+    const roadY = carPose.y + 0.022;
+    model.root.position.set(carPose.x, roadY, carPose.z);
+    model.root.rotation.order = 'YXZ';
+    model.root.rotation.set(carPose.pitch, carPose.yaw, 0);
+    // Body-only spring states: wheels stay planted on the road surface.
+    model.body.position.y = sim.heave;
+    model.body.rotation.set(sim.dive, 0, sim.bank);
+    model.interior.position.y = sim.heave;
+    model.interior.rotation.set(sim.dive, 0, sim.bank);
+    applyWheelRig(model.wheels, sim.steerAngle, sim.wheelSpinFront, sim.wheelSpinRear);
+    focus.set(carPose.x, roadY + 0.8, carPose.z);
+  }
+
+  function setCameraPreset(name: string): boolean {
+    const next = CAMERA_CYCLE.find((p) => p === name);
+    if (!next) return false;
+    cameraPreset = next;
+    snapCamera = true;
+    return true;
+  }
+
+  function cycleCamera(): void {
+    const idx = CAMERA_CYCLE.indexOf(cameraPreset);
+    cameraPreset = CAMERA_CYCLE[(idx + 1) % CAMERA_CYCLE.length];
+    snapCamera = true;
+  }
+
+  function updateCamera(dt: number): void {
+    const yaw = carPose.yaw;
+    const pitch = carPose.pitch;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const cx = carPose.x;
+    const cy = carPose.y + 0.022;
+    const cz = carPose.z;
+    const cp = Math.cos(pitch + sim.dive);
+    const f3x = fx * cp;
+    const f3y = Math.sin(pitch + sim.dive);
+    const f3z = fz * cp;
+    let fov = 58;
+    let snap = snapCamera;
+    let rigid = false;
+
+    switch (cameraPreset) {
+      case CameraPreset.Chase:
+        desiredPos.set(cx - fx * 6.6, cy + 2.45, cz - fz * 6.6);
+        desiredLook.set(cx + fx * 3.2, cy + 0.95, cz + fz * 3.2);
+        fov = 58;
+        break;
+      case CameraPreset.Cinema:
+        desiredPos.set(cx + rx * 8.8 + fx * 5.6, cy + 1.55, cz + rz * 8.8 + fz * 5.6);
+        desiredLook.set(cx + fx * 0.1, cy + 0.52, cz + fz * 0.1);
+        fov = 36;
+        break;
+      case CameraPreset.Bonnet:
+        rigid = true;
+        desiredPos.set(cx + fx * 0.82, cy + 1.04 + sim.heave, cz + fz * 0.82);
+        desiredLook.set(desiredPos.x + f3x * 24, desiredPos.y + f3y * 24 - 0.9, desiredPos.z + f3z * 24);
+        fov = 68;
+        break;
+      case CameraPreset.Driver:
+        rigid = true;
+        desiredPos.set(cx + fx * 0.1 + rx * -0.36, cy + 1.13 + sim.heave, cz + fz * 0.1 + rz * -0.36);
+        desiredLook.set(desiredPos.x + f3x * 28, desiredPos.y + f3y * 28 - 0.12, desiredPos.z + f3z * 28);
+        fov = 70;
+        break;
+      case CameraPreset.Touring:
+        desiredPos.set(cx - fx * 9.6, cy + 3.7, cz - fz * 9.6);
+        desiredLook.set(cx + fx * 4.2, cy + 0.9, cz + fz * 4.2);
+        fov = 52;
+        break;
+      case CameraPreset.Portrait:
+        desiredPos.set(cx + rx * 3.5 + fx * 3.8, cy + 1.0, cz + rz * 3.5 + fz * 3.8);
+        desiredLook.set(cx - fx * 0.15, cy + 0.55, cz - fz * 0.15);
+        fov = 32;
+        break;
+      case CameraPreset.Drone:
+        desiredPos.set(cx - fx * 7.5, cy + 10.5, cz - fz * 7.5);
+        desiredLook.set(cx + fx * 2.5, cy + 0.6, cz + fz * 2.5);
+        fov = 46;
+        break;
+    }
+
+    if (rigid) {
+      camPos.copy(desiredPos);
+      camLook.copy(desiredLook);
+    } else if (snap) {
+      camPos.copy(desiredPos);
+      camLook.copy(desiredLook);
+    } else {
+      const posK = cameraPreset === CameraPreset.Cinema ? 7.0 : cameraPreset === CameraPreset.Portrait ? 5.0 : 4.2;
+      const lookK = cameraPreset === CameraPreset.Cinema ? 10.0 : 8.0;
+      camPos.lerp(desiredPos, 1 - Math.exp(-dt * posK));
+      camLook.lerp(desiredLook, 1 - Math.exp(-dt * lookK));
+      // Keep exterior cameras above the terrain.
+      const ground = terrainHeight(camPos.x, camPos.z) + 0.65;
+      if (camPos.y < ground) camPos.y = ground;
+    }
+    snapCamera = false;
+
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    if (cameraPreset === CameraPreset.Driver || cameraPreset === CameraPreset.Bonnet) {
+      camera.rotateZ(-sim.bank * 0.6);
+    }
+  }
+
+  function renderFrame(frameDt: number): void {
+    updateCarTransform();
+    updateCamera(frameDt);
+    passes.render(focus);
+  }
+
+  function onFixedStep(dt: number, firstInFrame: boolean): void {
+    if (firstInFrame) input.fillDriveInput(driveInput);
+    else clearInputEdges(driveInput);
+    sim.step(dt, driveInput);
+  }
+
+  let queueHudPaused = false;
+  const loop = new GameLoop(SIM_DT, {
+    onFixedStep,
+    onRender(frameDt) {
+      const ms = frameDt * 1000;
+      if (ms > 0.5) frameEmaMs += (ms - frameEmaMs) * 0.08;
+
+      if (input.takePauseToggle()) {
+        loop.paused = !loop.paused;
+      }
+      if (input.takeCameraCycle()) cycleCamera();
+      if (input.takeReset()) {
+        sim.reset(0, true);
+        snapCamera = true;
+      }
+      if (queueHudPaused !== loop.paused) {
+        queueHudPaused = loop.paused;
+        hud.setPaused(loop.paused);
+      }
+
+      renderFrame(frameDt);
+      const fps = frameEmaMs > 0.1 ? 1000 / frameEmaMs : 0;
+      hud.update({
+        speedKmh: sim.speedKmh,
+        gear: sim.gear,
+        rpm: sim.rpm,
+        redline: HUAYRA.redline,
+        cruise: sim.cruise,
+        handsFree: sim.handsFree,
+        cruiseReengage: HUAYRA.cruiseReengage,
+        camera: cameraPreset,
+        quality: quality.label,
+        fps,
+        frameMs: frameEmaMs,
+        station: sim.s,
+        backend: bundle.backend,
+      });
+    },
+  });
+
+  window.addEventListener('resize', () => {
+    bundle.renderer.setPixelRatio(Math.max(0.5, Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio) * quality.resolutionScale));
+    bundle.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  // ---------------------------------------------------------------- debug API + first frame
+  hud.setProgress('Warming the 240 Hz simulation', 0.95);
+  await nextFrame();
+  updateCarTransform();
+  updateCamera(0);
+  renderFrame(0);
+
+  hud.setProgress('Ready', 1);
+  hud.hideLoader();
+  loop.start();
+
+  window.__vespera = {
+    route: sliceRoute,
+    sim,
+    model,
+    quality: quality.tier,
+    adapterInfo: bundle.adapterInfo,
+    backend: bundle.backend,
+    sliceLength: SLICE_LENGTH,
+    cameraPreset: () => cameraPreset,
+    setCameraPreset: (name: string) => {
+      const ok = setCameraPreset(name);
+      if (ok) renderFrame(0);
+      return ok;
+    },
+    cycleCamera,
+    teleport: (s: number, speed = 0, cruise = true) => {
+      sim.reset(s, cruise);
+      sim.speed = speed;
+      sim.rpm = Math.max(sim.rpm, sim.wheelDrivenRpm());
+      snapCamera = true;
+      updateCarTransform();
+      updateCamera(0);
+      renderFrame(0);
+    },
+    stepSim: (seconds: number) => {
+      const n = Math.round(seconds / SIM_DT);
+      const inp = createEmptyInput();
+      for (let i = 0; i < n; i++) sim.step(SIM_DT, inp);
+      updateCarTransform();
+      renderFrame(0);
+    },
+    setPaused: (paused: boolean) => {
+      loop.paused = paused;
+    },
+    snapCamera: () => {
+      snapCamera = true;
+      renderFrame(0);
+    },
+    renderNow: () => renderFrame(0),
+    state: () => ({
+      s: sim.s,
+      speed: sim.speed,
+      speedKmh: sim.speedKmh,
+      gear: sim.gear,
+      rpm: sim.rpm,
+      lateralOffset: sim.lateralOffset,
+      yaw: sim.yaw,
+      cruise: sim.cruise,
+      steering: sim.steering,
+      steerAngle: sim.steerAngle,
+      wheelSpinFront: sim.wheelSpinFront,
+      paused: loop.paused,
+      camera: cameraPreset,
+      frameMs: frameEmaMs,
+      fps: 1000 / frameEmaMs,
+      backend: bundle.backend,
+      adapterInfo: bundle.adapterInfo,
+    }),
+    world: () => ({
+      terrainVertices: terrain.vertexCount,
+      terrainTriangles: terrain.triangleCount,
+      roadDashes: road.dashes,
+      causewayPiers: road.piers,
+      rocks: scatter.rocks,
+      tussocks: scatter.tussocks,
+      pines: scatter.pines,
+      shadowMapSize: quality.shadowMapSize,
+      scenePassMs: passes.timings.scenePassMs,
+    }),
+  };
+
+  // One-time console summary for browser verification.
+  console.info(
+    `[vespera] ready backend=${bundle.backend} adapter=${bundle.adapterInfo} quality=${quality.tier} terrain=${terrain.vertexCount}v rocks=${scatter.rocks} tussocks=${scatter.tussocks} pines=${scatter.pines}`,
+  );
+}
+
+const camera = new PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 6000);
+camera.rotation.order = 'YXZ';
+
+// Expose for debugging before boot finishes.
+boot().catch((err: unknown) => {
+  console.error('[vespera] boot failed', err);
+  hud.showError(
+    err instanceof BootError ? err.title : 'Vespera failed to start',
+    'An unexpected error stopped the boot sequence.',
+    describeUnknown(err),
+  );
+});

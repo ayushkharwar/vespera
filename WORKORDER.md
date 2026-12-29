@@ -1,0 +1,311 @@
+# Vespera: Pagani Huayra Roadster vertical slice work order
+
+**Project:** Vespera, an original Endless Road-style scenic driving demo
+**Car:** Pagani Huayra Roadster (fan recreation, original procedural geometry, non-affiliation notice)
+**Place:** Vespera Archipelago, fictional volcanic island
+**Stack:** Three.js 0.188 WebGPU plus TSL, Vite, TypeScript
+**Target:** RTX 4060 Laptop 8 GB, 1440p, 60 fps target
+**Status:** Active build order for agents
+
+---
+
+## 1. Rules and boundaries
+
+- All code, geometry, textures, audio and names in this project must be original.
+- The Huayra Roadster is a fan-modeled tribute. No affiliation with or endorsement by Pagani Automobili. Show: "Fan-made, non-commercial. Not affiliated with Pagani." Do not copy official models, photos, badges, logos, paints or trade dress.
+- Study the public source `handcraftedsoft/longway` for concepts only. Do not copy source files, code blocks, GLBs, textures, audio or branding.
+- No Porsche names, shapes, badges, paint codes or trade dress.
+- No external asset downloads unless listed here and licence-checked.
+- Keep work inside `/home/zen/projects/vespera`.
+- Do not touch user configs, running sessions, or other projects.
+- Every milestone must build and pass its tests before the next starts.
+- Short commands only. No em dashes in deliverables.
+
+---
+
+## 2. Design decision
+
+### Pagani Huayra Roadster
+
+Reference facts for the fan recreation:
+
+| Item | Value |
+|---|---|
+| Layout | Mid-engine, rear-wheel drive, two-seat roadster |
+| Engine | 6.0 L twin-turbo V12, 764 PS (562 kW), 1000 Nm |
+| Gearbox | 7-speed Xtrac automated manual |
+| Length | 4.625 m |
+| Width | 2.036 m |
+| Height | 1.169 m |
+| Wheelbase | 2.795 m |
+| Dry weight | 1280 kg |
+| Tyres | 255/35 R19 front, 335/30 R20 rear, rolling radius approx 0.331 front / 0.355 rear |
+| Top speed | approx 370 km/h (game slice cap lower) |
+
+Visual cues for the original model:
+
+- Low, wide teardrop body with a long rear deck and short cabin.
+- Twin central quad exhaust cluster and large rear diffuser.
+- Active aero flaps front and rear, exposed carbon lower splitter and side skirts.
+- Butterfly or gullwing doors, open roadster cabin, twin roll hoops.
+- Large 5-spoke or multi-spoke forged wheels, visible brake discs.
+- Original livery: **Blu Vespera** paint with exposed carbon aero and tan leather interior. Do not copy a factory livery.
+
+Asset contract:
+
+```text
+HuayraRoadster (root, Y up, forward -Z, right +X)
+├─ Body
+│  ├─ PaintShell
+│  ├─ CarbonAero (splitter, skirts, diffuser)
+│  ├─ Glasshouse (windscreen, side glass)
+│  ├─ ChromeTrim
+│  ├─ LightsFront
+│  └─ LightsRear
+├─ Interior
+│  ├─ Dash, CentreConsole, Seats, SteeringWheel, DriverRig
+├─ WheelFL / WheelFR
+│  ├─ Tyre, Rim, BrakeDisc, Caliper
+├─ WheelRL / WheelRR
+└─ ShadowProxy
+```
+
+Material slots: `paint`, `carbon`, `glass`, `chrome`, `rubber`, `rim`, `brake`, `interior`, `lens`.
+
+### Vespera Archipelago
+
+- Fictional volcanic island, procedural terrain.
+- Full route: 21.6 km one-way, five chapters of 4,320 m.
+- Slice: station 0 to 1,000 m, caldera tarn shore to basalt causeway.
+- Slice biome: black basalt shore, tarn water, sparse tussock and low pine, distant snow rim.
+- Full route landmarks later: basalt gorge, bridge, tunnels, obsidian pass, pine forest, waterfall, black coast.
+
+---
+
+## 3. Architecture
+
+```text
+vespera/
+  package.json
+  tsconfig.json
+  vite.config.ts
+  index.html
+  WORKORDER.md
+  src/
+    main.ts              boot, adapter check, loader, loop
+    core/
+      input.ts           keyboard, blur handling, pause
+      quality.ts         high/medium/low budgets and resolution scale
+      loop.ts            fixed 240 Hz sim accumulator plus render loop
+    route/
+      route.ts           station -> pose, terrain height, biome masks
+      slice.ts           1 km slice definition and landmark placement
+    vehicle/
+      car.ts             240 Hz arcade vehicle sim
+      cruise.ts          Scenic Cruise PD controller
+      huayra.ts          procedural Huayra Roadster mesh and wheel rig
+    world/
+      terrain.ts         heightfield mesh and masks
+      road.ts            road ribbon and lanes
+      water.ts           tarn and causeway water
+      scatter.ts         rocks, tussock, pines
+      sky.ts             sky dome, sun, haze, fog
+    render/
+      renderer.ts        WebGPU renderer setup and reversed depth
+      passes.ts          shadow, scene, later temporal and grade
+      materials.ts       TSL materials
+    ui/
+      hud.ts             speed, gear, camera, pause, quality
+    capture/
+      film.ts            multi-exposure PNG capture stub
+  tests/
+    vehicle.test.mjs
+    route.test.mjs
+```
+
+Keep the first slice compact. Avoid adding systems that are not needed for acceptance.
+
+---
+
+## 4. Vehicle physics contract
+
+Fixed step: `dt = 1/240 s`.
+Maximum speed for slice: `61.1 m/s` (220 km/h), configurable up to 102.8 m/s (370 km/h) on the full route.
+Scenic Cruise speed: `24.0 m/s` (86 km/h).
+Scenic Cruise re-engage delay: `2.5 s`.
+
+| Parameter | Huayra Roadster arcade model |
+|---|---:|
+| Wheelbase | 2.795 m |
+| Front / rear track | 1.70 / 1.67 m |
+| Rolling radius | 0.34 m average (front 0.331, rear 0.355) |
+| Gearbox | 7-speed sequential automated manual |
+| Ratios | `[0, 3.10, 2.05, 1.55, 1.24, 1.03, 0.88, 0.74]` |
+| Redline | 8500 rpm |
+| Steering rate | 10 /s |
+| Throttle rate | 10 /s |
+| Brake rate | 20 /s |
+| Bank spring | 12.0, 0.90 |
+| Dive spring | 11.0, 0.75 |
+| Heave spring | 15.0, 0.70 |
+
+Model:
+
+- Longitudinal speed, gear, clutch, rpm, brake, throttle, steering, lateral offset.
+- Lateral corridor clamp `+-2.4 m` around route centre.
+- Yaw and road pitch follow `route.stationPose(s)`.
+- Body heave, bank, dive as small spring-damper states.
+- Wheel spin `speed / rollingRadius`, front wheel steer from steering input.
+- Scenic Cruise follows lane target and speed, hands-free timer re-engages it.
+- Automatic sequential shifting in cruise. Manual mode: W/S throttle and brake, A/D steer, Q/E shift, 1-7 gears, 0 neutral, X clutch.
+- No physics engine dependency in the slice.
+- Turbo character: a short torque rise after throttle input and a blow-off whoosh in audio later. Keep physics deterministic.
+
+`VehicleSim.step(dt, input)` must be allocation-free in steady state and deterministic. Same inputs must produce the same `s` within `1e-6` after 10,000 steps.
+
+---
+
+## 5. Route and world contract
+
+- Route station `s` in metres.
+- Slice length: 1,000 m, wraps to 0 so the car can drive continuously.
+- `stationPose(s)` returns `{x, y, z, yaw, pitch, altitude, coast, water, snow, forest, rock}`.
+- Start at tarn shore with causeway around `s = 500 to 850 m`.
+- Terrain: procedural heightfield, ridged FBM plus warped basin, 4 m near road, 16 m far.
+- Carve road bench into terrain. Road ribbon width 7.3 m with two lanes and edge lines.
+- Water plane for tarn at fixed level. Causeway crosses the tarn.
+- Scatter: rocks, low tussock and a few pines, deterministic by seed. No heavy vegetation in first slice.
+- Sky: analytic gradient, sun disc, two-layer height haze, directional sun.
+- Shadow: one sun cascade near the car, 2048 high / 1024 low.
+
+---
+
+## 6. Milestones
+
+### M0: Setup and boot
+
+Deliverables:
+
+- Vite TypeScript project with `three@0.188.0`.
+- Boot loader showing progress text.
+- WebGPU adapter check with clean error panel if unavailable.
+- `index.html` canvas full viewport.
+- `npm run build` and TypeScript check pass.
+- `npm run dev` can serve.
+
+Acceptance:
+
+- `npm run build` exits 0.
+- Error path is readable without a GPU.
+- No source files from the original project.
+
+### M1: Huayra Roadster greybox and driving
+
+Deliverables:
+
+- Procedural Huayra Roadster-inspired mesh with low wide body, open roadster cabin, twin roll hoops, carbon splitter, rear diffuser, centre exhaust cluster, wheels and simple interior.
+- Four wheel groups with steering and spin pivots.
+- 240 Hz vehicle simulation as above with 7-speed sequential gearbox.
+- Keyboard controls and Scenic Cruise.
+- Camera presets at least Chase, Cinema, Bonnet, Driver.
+- Chase camera follows car on road.
+- Basic HUD: speed, gear, mode, pause.
+
+Acceptance:
+
+- Car drives along the route for 60 s in Scenic Cruise without leaving corridor.
+- Manual start reaches first gear and shifts up.
+- Same input replay deterministic test passes.
+- Wheels visibly steer and spin.
+- HUD updates correctly.
+
+### M2: 1 km Vespera slice
+
+Deliverables:
+
+- Procedural terrain mesh around the 1 km road, higher density near road.
+- Road ribbon with lanes and causeway section across water.
+- Tarn water plane with simple reflective material.
+- Rock and tussock scatter.
+- Sun direction, ambient sky, haze and fog.
+- One shadow cascade with car and rocks casting shadows.
+- Car follows road pitch and yaw.
+
+Acceptance:
+
+- No missing terrain around the road.
+- Car sits on road surface at all stations.
+- Frame time reported on debug HUD.
+- Browser screenshot shows car, road, terrain, water and sky.
+
+### M3: Look development
+
+- TSL car paint with clearcoat, carbon, chrome, glass and rubber.
+- Tyre tread procedural normal or torus tread.
+- Better road material, lane paint and edge wear.
+- Two-layer haze and analytic cloud deck.
+- Quality tiers and dynamic resolution scale.
+- Later: probe reflection, temporal accumulation, exposure/AgX grade, film capture.
+
+### M4: Audio and polish
+
+- Synth engine following rpm and throttle, with turbo spool and blow-off.
+- Wind and water ambience.
+- Tunnel reverb later.
+- Settings, pause, reduced motion, loader and recovery.
+
+---
+
+## 7. First build target
+
+Implement **M0 and M1**, then the core of **M2**:
+
+1. Project scaffold and boot.
+2. Procedural route slice and terrain.
+3. Procedural Pagani Huayra Roadster.
+4. 240 Hz arcade physics and Scenic Cruise.
+5. Chase camera, HUD and basic sky/road.
+6. Unit tests and production build.
+7. Browser screenshot verification on the RTX 4060 using Chromium WebGPU.
+
+Stop after M2 core. Report:
+
+- files created
+- commands run and exact output
+- tests passed
+- known gaps
+- next step
+
+---
+
+## 8. Verification commands
+
+```sh
+cd /home/zen/projects/vespera
+npm run build
+npm test
+```
+
+Browser check on this machine:
+
+```sh
+python3 -c "from playwright.sync_api import sync_playwright as p; print('ok')"
+```
+
+Use full Chromium at `/home/zen/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome` with:
+
+```text
+--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --enable-gpu --use-angle=vulkan --enable-features=Vulkan
+```
+
+Never use `pkill -f` with a command that matches your own shell. Kill only your own server or browser process by PID.
+
+---
+
+## 9. Current status
+
+- Reports p1 to p7 reviewed.
+- Public source `handcraftedsoft/longway` studied for reference only.
+- p6 work order replaced by this file.
+- Vehicle changed by user to Pagani Huayra Roadster on 2026-12-29.
+- Next action: update slice builder agent to use the Huayra spec for M1.
