@@ -3,7 +3,7 @@ import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { GameLoop } from './core/loop';
 import { Input } from './core/input';
 import { QUALITY_BUDGETS, detectQualityTier } from './core/quality';
-import { SLICE_LENGTH, sliceRoute } from './route/slice';
+import { SLICE_LENGTH, START_STATION, sliceRoute } from './route/slice';
 import type { StationPose } from './route/route';
 import { VehicleSim, clearInputEdges, createEmptyInput } from './vehicle/car';
 import { HUAYRA, SIM_DT } from './vehicle/spec';
@@ -155,7 +155,11 @@ async function boot(): Promise<void> {
   await nextFrame();
 
   // ---------------------------------------------------------------- sim + camera
-  const sim = new VehicleSim(sliceRoute, { maxSpeed: HUAYRA.maxSpeedSlice, startCruise: true });
+  const sim = new VehicleSim(sliceRoute, {
+    maxSpeed: HUAYRA.maxSpeedSlice,
+    startCruise: true,
+    initialS: START_STATION,
+  });
   const input = new Input();
   const driveInput = createEmptyInput();
   const passes = new RenderPasses(bundle.renderer, scene, camera, sky);
@@ -310,7 +314,7 @@ async function boot(): Promise<void> {
       }
       if (input.takeCameraCycle()) cycleCamera();
       if (input.takeReset()) {
-        sim.reset(0, true);
+        sim.reset(START_STATION, true);
         snapCamera = true;
       }
       if (queueHudPaused !== loop.paused) {

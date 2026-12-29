@@ -108,6 +108,13 @@ export const CAUSEWAY_END = Math.round(sliceRoute.anchorS[1]);
 
 sliceRoute.setElevation(roadElevation);
 
+/**
+ * Default spawn: the tarn shore at the east causeway head. Looking down the
+ * causeway puts the water and the Huayra in the opening chase frame while the
+ * full 1 km loop and the s=0 shore remains unchanged for tests and teleports.
+ */
+export const START_STATION = CAUSEWAY_START;
+
 /** Road surface height above sea level at station s. */
 export function roadElevation(s: number): number {
   const w = sliceRoute.wrap(s);

@@ -7,6 +7,8 @@ import {
   CAUSEWAY_WATER_START,
   CAUSEWAY_Y,
   SLICE_LENGTH,
+  START_STATION,
+  TARN,
   WATER_LEVEL,
   causewayMask,
   causewayWaterMask,
@@ -80,6 +82,20 @@ test('start is on the tarn shore and coast mask peaks there', () => {
   assert.ok(tarnQ(p0.x, p0.z) < 2.0, 'start is near the tarn');
   assert.ok(Math.abs(p0.y - sliceRoute.stationPose(1000).y) < 1e-6);
   assert.ok(p0.y > WATER_LEVEL);
+});
+
+test('hero spawn sits on the tarn shore at the causeway head facing the water', () => {
+  const p = sliceRoute.stationPose(START_STATION);
+  assert.equal(START_STATION, CAUSEWAY_START);
+  assert.ok(tarnQ(p.x, p.z) > 1.0 && tarnQ(p.x, p.z) < 1.06, 'spawn is at the waterline shore');
+  assert.ok(p.y > WATER_LEVEL);
+  // Forward vector must point toward the tarn centre so the opening chase view shows water.
+  const dx = TARN.x - p.x;
+  const dz = TARN.z - p.z;
+  const dist = Math.hypot(dx, dz);
+  const fx = -Math.sin(p.yaw);
+  const fz = -Math.cos(p.yaw);
+  assert.ok((dx * fx + dz * fz) / dist > 0.9, 'spawn faces the tarn');
 });
 
 test('route curvature stays within a drivable bound', () => {
