@@ -102,6 +102,9 @@ export async function checkWebGPUAdapter(): Promise<string> {
   return parts.length > 0 ? parts.join(' · ') : 'WebGPU adapter';
 }
 
+/** Base tone mapping exposure shared by live frames and film capture. */
+export const BASE_EXPOSURE = 1.02;
+
 export interface RendererBundle {
   renderer: WebGPURenderer;
   canvas: HTMLCanvasElement;
@@ -131,7 +134,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, quality: Quality
     renderer.setPixelRatio(effectivePixelRatio(quality, window.devicePixelRatio || 1));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = BASE_EXPOSURE;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     await renderer.init();

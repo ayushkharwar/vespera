@@ -21,7 +21,7 @@ import { buildRoad } from './world/road';
 import { buildWater } from './world/water';
 import { buildScatter } from './world/scatter';
 import { buildSky } from './world/sky';
-import { BootError, createRenderer, type RendererBundle } from './render/renderer';
+import { BASE_EXPOSURE, BootError, createRenderer, type RendererBundle } from './render/renderer';
 import { RenderPasses } from './render/passes';
 import {
   createCarMaterials,
@@ -35,7 +35,12 @@ import {
   createWaterMaterial,
 } from './render/materials';
 import { createHud } from './ui/hud';
-import { FilmCapture } from './capture/film';
+import {
+  FilmCapture,
+  type FilmCaptureHost,
+  type FilmCaptureOptions,
+  type FilmCaptureResult,
+} from './capture/film';
 import { createEnvironmentTexture } from './render/environment';
 
 export enum CameraPreset {
@@ -77,6 +82,8 @@ export interface VesperaDebug {
   setPaused: (paused: boolean) => void;
   snapCamera: () => void;
   renderNow: () => void;
+  captureFilm: (options?: FilmCaptureOptions) => Promise<FilmCaptureResult>;
+  captureFilmDataUrl: (stop?: number) => Promise<string>;
   state: () => Record<string, number | string | boolean>;
   world: () => Record<string, number | string>;
 }
@@ -104,8 +111,6 @@ declare global {
 }
 
 const hud = createHud();
-const film = new FilmCapture();
-void film;
 
 const nextFrame = (): Promise<void> =>
   new Promise((resolve) => {
@@ -457,6 +462,46 @@ async function boot(): Promise<void> {
     applyRenderSize(true);
   });
 
+  // ---------------------------------------------------------------- film capture
+  // Capture runs with the loop stopped, renders the final post pipeline into an offscreen
+  // RGBA8 target, then restores exposure and the screen frame before restarting the loop.
+  const film = new FilmCapture();
+  const filmHost: FilmCaptureHost = {
+    renderer: bundle.renderer,
+    baseExposure: BASE_EXPOSURE,
+    renderToTarget: (target) => passes.renderToTarget(target, focus),
+    filePrefix: 'vespera_film',
+  };
+  let captureQueue: Promise<void> = Promise.resolve();
+
+  function captureFilm(options: FilmCaptureOptions = {}): Promise<FilmCaptureResult> {
+    const job = captureQueue.then(async () => {
+      loop.stop();
+      try {
+        return await film.capture(filmHost, options);
+      } finally {
+        bundle.renderer.toneMappingExposure = BASE_EXPOSURE;
+        try {
+          passes.render(focus);
+        } finally {
+          loop.start();
+        }
+      }
+    });
+    captureQueue = job.then(
+      () => undefined,
+      () => undefined,
+    );
+    return job;
+  }
+
+  async function captureFilmDataUrl(stop = 0): Promise<string> {
+    const result = await captureFilm({ exposureStops: [stop], download: false });
+    const frame = result.frames[0];
+    if (!frame) throw new Error('Film capture returned no frames');
+    return frame.dataUrl;
+  }
+
   // ---------------------------------------------------------------- debug API + first frame
   hud.setProgress('Warming the 240 Hz simulation', 0.95);
   await nextFrame();
@@ -513,6 +558,8 @@ async function boot(): Promise<void> {
       renderFrame(0);
     },
     renderNow: () => renderFrame(0),
+    captureFilm,
+    captureFilmDataUrl,
     state: () => ({
       s: sim.s,
       speed: sim.speed,

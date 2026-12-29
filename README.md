@@ -49,6 +49,31 @@ Dynamic resolution is handled by `DynamicResolution` in `src/core/quality.ts`. I
 
 The single sun shadow cascade is allocated once at boot with the boot tier shadow map size. Runtime tier changes do not resize or reallocate the shadow map, so `world().shadowMapSize` reports the fixed boot size and `qualityState().shadowMapFixed` is `true`. Terrain, road, water, scatter, and terrain/rock/tussock/pine counts stay fixed across tiers because per-tier scatter draw budgets are not implemented.
 
+## Post-processing
+
+`RenderPasses` in `src/render/passes.ts` drives a Three.js 0.188 `RenderPipeline` with a TSL node graph. Each frame keeps one scene pass (`pass(scene, camera)`) with the single sun shadow cascade, then runs one fullscreen post pass:
+
+1. Linear HDR grade, before tone mapping: gentle contrast around a low linear pivot (0.06, gain 1.03), mild saturation (1.05), and a split tone that cools shadows and warms highlights.
+2. `renderOutput()` applies the existing ACES Filmic tone mapping, exposure 1.02, and sRGB output conversion. Tone mapping and exposure are unchanged from the earlier look.
+3. Display-space finish: a soft radial vignette (about 11 percent at the side edges and 14 percent at the corners, centre unchanged), low-amplitude animated hash grain weighted toward midtones, and static sub-LSB dither. Grain is triangular noise capped near plus or minus 5 of 255 in midtones, with a new seed each live frame.
+
+`RenderPipeline.outputColorTransform` is set to `false` so the graph can run vignette and grain after `renderOutput()`. The pass targets follow the renderer drawing buffer, so quality tiers and dynamic resolution resizes work without extra hooks. The pipeline costs one extra fullscreen pass, with no bloom, DOF, SSAO, or extra scene renders. `world().scenePassMs` still reports the render call time (`RenderPasses.timings.scenePassMs`, now around the whole pipeline submission).
+
+## Film capture
+
+`FilmCapture` in `src/capture/film.ts` captures the current frame from the final post pipeline as PNG data URLs, without the DOM HUD, at the renderer drawing buffer resolution by default. It renders the pipeline into an offscreen `RGBA8` (`UnsignedByteType`, no depth) render target, reads it back with `renderer.readRenderTargetPixelsAsync()` (WebGPU rows are top-to-bottom, so no vertical flip), and encodes through a 2D canvas `toDataURL('image/png')`.
+
+The debug API is on `window.__vespera`:
+
+```js
+// Defaults: exposureStops [-1, 0, 1], download true, drawing buffer size.
+await window.__vespera.captureFilm();
+await window.__vespera.captureFilm({ exposureStops: [-2, 0, 2], download: false });
+const dataUrl = await window.__vespera.captureFilmDataUrl(0);
+```
+
+`captureFilm(options)` accepts `{ exposureStops?: number[], download?: boolean, width?: number, height?: number }`. Stops are exposure offsets in EV (`multiplier = 2^stop`), clamped to -12 to +12 stops. Capture stops the `GameLoop`, renders each stop with `renderer.toneMappingExposure = 1.02 * multiplier`, restores exposure and the screen frame, and restarts the loop even if an error occurs. Concurrent captures are queued. With `download: true` (the default) it calls `downloadPng()` for each frame using names like `vespera_film_<stamp>_stop_m1.png`. It returns `{ width, height, baseExposure, frames: [{ stop, multiplier, dataUrl, width, height }] }`. `captureFilmDataUrl(stop = 0)` is a quick one-frame helper returning the PNG data URL. `FilmCapture.available` is `true`.
+
 ## Layout
 
 - `src/route/route.ts`: closed arc-length route, `stationPose(s)`, curvature, nearest point.
@@ -59,9 +84,10 @@ The single sun shadow cascade is allocated once at boot with the boot tier shado
 - `src/vehicle/huayra.ts`: procedural fan model with the `HuayraRoadster` node and material slot contract.
 - `src/core/quality.ts`: quality budgets, `?quality` detection, effective pixel ratio helper, and the deterministic `DynamicResolution` controller.
 - `src/world/*`: terrain, road, water, scatter, sky and sun cascade.
-- `src/render/*`: WebGPU renderer setup, TSL car and world materials, procedural environment map, passes.
+- `src/render/*`: WebGPU renderer setup, TSL car and world materials, procedural environment map, `RenderPasses` post pipeline.
+- `src/capture/film.ts`: offscreen multi-exposure PNG capture, exposure helpers, `downloadPng()`.
 - `src/ui/hud.ts`, `index.html`: loader, error panel, HUD.
-- `tests/*.test.mjs`: route, vehicle, world, and quality tests. Run with `npm test`.
+- `tests/*.test.mjs`: route, vehicle, world, quality, and film helper tests. Run with `npm test`.
 
 ## Model constants that are not in the work order
 
@@ -73,4 +99,4 @@ On this machine, Chromium 151 (the work order's `chromium-1234` build) has a GPU
 
 ## Not included yet (M3 and later)
 
-Temporal accumulation, capture film, audio, and a full settings panel.
+Temporal accumulation and motion blur are not implemented because of stability and cost on the 8 GB target. Audio and a full settings panel are also still pending.
