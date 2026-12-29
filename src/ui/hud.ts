@@ -16,6 +16,8 @@ export interface HudState {
   cruiseReengage: number;
   camera: string;
   quality: string;
+  qualityTier: string;
+  dynamicScale: number;
   fps: number;
   frameMs: number;
   station: number;
@@ -41,6 +43,9 @@ export class Hud {
   private readonly rpmBar = byId<HTMLDivElement>('rpm-bar');
   private readonly cameraName = byId<HTMLElement>('camera-name');
   private readonly quality = byId<HTMLElement>('quality');
+  private readonly qualityTier = byId<HTMLElement>('quality-tier');
+  private readonly resolutionScale = byId<HTMLElement>('resolution-scale');
+  private readonly qualityButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-quality]'));
   private readonly fps = byId<HTMLElement>('fps');
   private readonly frameMs = byId<HTMLElement>('frame-ms');
   private readonly station = byId<HTMLElement>('station');
@@ -55,9 +60,59 @@ export class Hud {
   private lastFrame = '';
   private lastCamera = '';
   private lastQuality = '';
+  private lastQualityTier = '';
+  private lastQualitySummary = '';
+  private lastResolutionText = '';
   private lastStation = -1;
   private lastBackend = '';
   private lastPaused = false;
+  private onQualitySelect: ((tier: string) => void) | null = null;
+
+  constructor() {
+    for (const button of this.qualityButtons) {
+      button.addEventListener('click', () => {
+        const tier = button.dataset.quality;
+        if (tier) this.onQualitySelect?.(tier);
+      });
+    }
+  }
+
+  /** Registers the runtime quality switch used by the HUD buttons. */
+  setQualityHandler(handler: (tier: string) => void): void {
+    this.onQualitySelect = handler;
+  }
+
+  /** Updates the quality readouts immediately after a tier change. */
+  setQualityState(tier: string, label: string, dynamicScale: number): void {
+    this.applyQuality(tier, label, dynamicScale);
+  }
+
+  private applyQuality(tier: string, label: string, dynamicScale: number): void {
+    if (label !== this.lastQuality) {
+      this.lastQuality = label;
+      this.quality.textContent = label;
+    }
+    const pct = Math.round(Math.max(0, Math.min(1.5, dynamicScale)) * 100);
+    const summary = `${label} · ${pct}%`;
+    if (summary !== this.lastQualitySummary) {
+      this.lastQualitySummary = summary;
+      this.qualityTier.textContent = summary;
+    }
+    if (tier !== this.lastQualityTier) {
+      this.lastQualityTier = tier;
+      this.qualityTier.dataset.tier = tier;
+      for (const button of this.qualityButtons) {
+        const active = button.dataset.quality === tier;
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.classList.toggle('active', active);
+      }
+    }
+    const resolutionText = `${pct}%`;
+    if (resolutionText !== this.lastResolutionText) {
+      this.lastResolutionText = resolutionText;
+      this.resolutionScale.textContent = resolutionText;
+    }
+  }
 
   /** Updates loader progress text and bar (progress 0..1). */
   setProgress(text: string, progress: number): void {
@@ -138,10 +193,7 @@ export class Hud {
       this.lastCamera = s.camera;
       this.cameraName.textContent = s.camera;
     }
-    if (s.quality !== this.lastQuality) {
-      this.lastQuality = s.quality;
-      this.quality.textContent = s.quality;
-    }
+    this.applyQuality(s.qualityTier, s.quality, s.dynamicScale);
     if (s.station !== this.lastStation) {
       this.lastStation = s.station;
       this.station.textContent = `${Math.round(s.station)} m`;

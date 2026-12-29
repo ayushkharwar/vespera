@@ -1,7 +1,7 @@
 {
   "rtx_adapter": {
     "name": "rtx_adapter",
-    "url": "http://127.0.0.1:38723/?quality=high",
+    "url": "http://127.0.0.1:50313/?quality=high",
     "console": [
       {
         "type": "info",
@@ -11418,6 +11418,38 @@
       {
         "type": "error",
         "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid Texture] is invalid due to a previous error.\n - While calling [Invalid Texture].CreateView([TextureViewDescriptor]).\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid TextureView] is invalid due to a previous error.\n - While validating colorAttachments[0].\n - While encoding [CommandEncoder \"renderContext_3\"].BeginRenderPass([RenderPassDescriptor]).\n - While finishing [CommandEncoder \"renderContext_3\"].\n"
+      },
+      {
+        "type": "error",
+        "text": "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: [Invalid CommandBuffer from CommandEncoder \"renderContext_3\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_3\"]])\n"
       }
     ],
     "page_errors": [],
@@ -11444,21 +11476,27 @@
       "scenePassMs": 6.300000004470348
     },
     "state_live": {
-      "s": 535.1310129618288,
-      "speed": 23.074139767471276,
-      "speedKmh": 83.0669031628966,
+      "s": 534.5547391624242,
+      "speed": 23.017583874796486,
+      "speedKmh": 82.86330194926735,
       "gear": 3,
-      "rpm": 4016.4119394022205,
-      "lateralOffset": 1.0996895908565723,
-      "yaw": -7.76161964846486e-06,
+      "rpm": 4006.4274517376098,
+      "lateralOffset": 1.0996851186981342,
+      "yaw": -7.759018625608254e-06,
       "cruise": true,
-      "steering": -4.5896409283744064e-08,
-      "steerAngle": -3.3697602977419225e-09,
-      "wheelSpinFront": 106.2676852585333,
+      "steering": -3.4903336391384507e-07,
+      "steerAngle": -2.575380337232187e-08,
+      "wheelSpinFront": 104.57276231905699,
       "paused": false,
       "camera": "Chase",
-      "frameMs": 16.661808146258082,
-      "fps": 60.01749577368532,
+      "quality": "high",
+      "qualityLabel": "High",
+      "dynamicScale": 1,
+      "pixelRatio": 1,
+      "effectivePixelRatio": 1,
+      "shadowMapSize": 2048,
+      "frameMs": 16.660457410522238,
+      "fps": 60.02236165307385,
       "backend": "WebGPU",
       "adapterInfo": "nvidia \u00b7 lovelace"
     },
@@ -11481,21 +11519,27 @@
     ],
     "manual_after_W": {
       "state": {
-        "s": 615.0200633677197,
-        "speed": 29.906586392267755,
-        "speedKmh": 107.66371101216392,
+        "s": 614.8215830318843,
+        "speed": 29.90667026900427,
+        "speedKmh": 107.66401296841538,
         "gear": 3,
-        "rpm": 5200.792746802494,
-        "lateralOffset": 1.1000090247816785,
-        "yaw": -1.5326498165890113e-06,
+        "rpm": 5200.807353721266,
+        "lateralOffset": 1.100008979082535,
+        "yaw": -1.5466429438696834e-06,
         "cruise": false,
         "steering": 0,
         "steerAngle": 0,
-        "wheelSpinFront": 341.235480572427,
+        "wheelSpinFront": 340.651714878794,
         "paused": false,
         "camera": "Chase",
-        "frameMs": 16.669259739392167,
-        "fps": 59.99066639035191,
+        "quality": "high",
+        "qualityLabel": "High",
+        "dynamicScale": 1,
+        "pixelRatio": 1,
+        "effectivePixelRatio": 1,
+        "shadowMapSize": 2048,
+        "frameMs": 16.664705466160015,
+        "fps": 60.00706115272413,
         "backend": "WebGPU",
         "adapterInfo": "nvidia \u00b7 lovelace"
       },
@@ -11513,10 +11557,10 @@
       "paused": false,
       "overlayVisible": false
     },
-    "canvas_swapchain_gpu_errors": 588,
+    "canvas_swapchain_gpu_errors": 589,
     "console_summary": {
-      "total_messages": 2854,
-      "error_count": 2352,
+      "total_messages": 2858,
+      "error_count": 2356,
       "warning_count": 501,
       "unique_errors": [
         "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Requested allocation size (5939200) is smaller than the image requires (6553600).\n    at ImportMemory (../../third_party/dawn/src/dawn/native/vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp:132)\n",
@@ -11531,7 +11575,7 @@
   },
   "visual_swiftshader": {
     "name": "visual_swiftshader_adapter",
-    "url": "http://127.0.0.1:38723/?quality=high",
+    "url": "http://127.0.0.1:50313/?quality=high",
     "console": [
       {
         "type": "info",
@@ -11561,7 +11605,7 @@
           "sky_top": {
             "mean": [
               169.9,
-              159.6,
+              159.7,
               167.9
             ],
             "sd": 19.4
@@ -11576,23 +11620,23 @@
           },
           "center": {
             "mean": [
-              86.6,
-              86.2,
+              86.7,
+              86.3,
               95.2
             ],
             "sd": 52.6
           },
           "lower": {
             "mean": [
-              34.6,
-              33.5,
-              37.2
+              34.9,
+              33.8,
+              37.3
             ],
-            "sd": 16.2
+            "sd": 16.1
           }
         },
-        "blue_paint_pixels": 4558,
-        "bright_pixels": 632
+        "blue_paint_pixels": 4495,
+        "bright_pixels": 628
       },
       "causeway_chase": {
         "size": [
@@ -11602,8 +11646,8 @@
         "regions": {
           "sky_top": {
             "mean": [
-              161.9,
-              153.1,
+              162.0,
+              153.2,
               164.6
             ],
             "sd": 23.8
@@ -11618,11 +11662,11 @@
           },
           "center": {
             "mean": [
-              88.1,
-              85.0,
-              86.8
+              88.0,
+              84.9,
+              86.7
             ],
-            "sd": 51.1
+            "sd": 51.0
           },
           "lower": {
             "mean": [
@@ -11633,8 +11677,8 @@
             "sd": 22.0
           }
         },
-        "blue_paint_pixels": 2362,
-        "bright_pixels": 605
+        "blue_paint_pixels": 2436,
+        "bright_pixels": 604
       },
       "causeway_cinema": {
         "size": [
@@ -11645,38 +11689,38 @@
           "sky_top": {
             "mean": [
               108.2,
-              99.8,
+              99.9,
               97.1
             ],
             "sd": 35.5
           },
           "upper_mid": {
             "mean": [
-              88.4,
-              82.3,
+              88.3,
+              82.2,
               78.6
             ],
-            "sd": 37.3
+            "sd": 37.2
           },
           "center": {
             "mean": [
               52.6,
-              53.8,
-              64.7
+              53.9,
+              64.8
             ],
             "sd": 47.4
           },
           "lower": {
             "mean": [
-              65.0,
-              79.7,
-              89.3
+              67.2,
+              81.7,
+              91.1
             ],
-            "sd": 32.2
+            "sd": 33.3
           }
         },
-        "blue_paint_pixels": 9749,
-        "bright_pixels": 49
+        "blue_paint_pixels": 8983,
+        "bright_pixels": 51
       },
       "causeway_bonnet": {
         "size": [
@@ -11702,8 +11746,8 @@
           },
           "center": {
             "mean": [
-              87.5,
-              82.1,
+              87.4,
+              82.0,
               81.7
             ],
             "sd": 45.9
@@ -11717,8 +11761,8 @@
             "sd": 26.8
           }
         },
-        "blue_paint_pixels": 10489,
-        "bright_pixels": 544
+        "blue_paint_pixels": 10129,
+        "bright_pixels": 522
       },
       "causeway_driver": {
         "size": [
@@ -11729,18 +11773,18 @@
           "sky_top": {
             "mean": [
               89.9,
-              93.9,
+              93.8,
               132.9
             ],
-            "sd": 9.8
+            "sd": 9.7
           },
           "upper_mid": {
             "mean": [
-              149.1,
-              139.9,
-              151.0
+              149.2,
+              140.0,
+              151.1
             ],
-            "sd": 29.4
+            "sd": 29.5
           },
           "center": {
             "mean": [
@@ -11759,8 +11803,8 @@
             "sd": 31.4
           }
         },
-        "blue_paint_pixels": 5897,
-        "bright_pixels": 785
+        "blue_paint_pixels": 5909,
+        "bright_pixels": 774
       },
       "shore_cinema": {
         "size": [
@@ -11780,7 +11824,7 @@
             "mean": [
               74.8,
               67.6,
-              62.9
+              63.0
             ],
             "sd": 19.7
           },
@@ -11798,11 +11842,11 @@
               49.0,
               50.9
             ],
-            "sd": 18.6
+            "sd": 18.5
           }
         },
-        "blue_paint_pixels": 6535,
-        "bright_pixels": 30
+        "blue_paint_pixels": 6524,
+        "bright_pixels": 27
       },
       "shore_chase_bend": {
         "size": [
@@ -11812,11 +11856,11 @@
         "regions": {
           "sky_top": {
             "mean": [
-              147.1,
-              141.8,
-              159.8
+              147.3,
+              142.1,
+              160.0
             ],
-            "sd": 14.1
+            "sd": 14.0
           },
           "upper_mid": {
             "mean": [
@@ -11843,8 +11887,8 @@
             "sd": 24.6
           }
         },
-        "blue_paint_pixels": 818,
-        "bright_pixels": 604
+        "blue_paint_pixels": 823,
+        "bright_pixels": 590
       },
       "approach_drone": {
         "size": [
@@ -11858,7 +11902,7 @@
               71.1,
               65.5
             ],
-            "sd": 14.9
+            "sd": 14.8
           },
           "upper_mid": {
             "mean": [
@@ -11871,7 +11915,7 @@
           "center": {
             "mean": [
               62.2,
-              58.8,
+              58.9,
               61.2
             ],
             "sd": 30.0
@@ -11879,14 +11923,14 @@
           "lower": {
             "mean": [
               53.9,
-              49.8,
+              49.7,
               48.1
             ],
-            "sd": 20.8
+            "sd": 20.7
           }
         },
-        "blue_paint_pixels": 1673,
-        "bright_pixels": 96
+        "blue_paint_pixels": 1678,
+        "bright_pixels": 94
       },
       "paused_overlay": {
         "size": [
@@ -11896,16 +11940,16 @@
         "regions": {
           "sky_top": {
             "mean": [
-              73.2,
-              70.3,
-              80.0
+              73.4,
+              70.5,
+              80.1
             ],
             "sd": 9.6
           },
           "upper_mid": {
             "mean": [
               68.4,
-              65.1,
+              65.2,
               66.9
             ],
             "sd": 19.6
@@ -11927,7 +11971,7 @@
             "sd": 8.3
           }
         },
-        "blue_paint_pixels": 1428,
+        "blue_paint_pixels": 1431,
         "bright_pixels": 54
       }
     },
@@ -11944,25 +11988,31 @@
         "tussocks": 1150,
         "pines": 58,
         "shadowMapSize": 2048,
-        "scenePassMs": 7.600000001490116
+        "scenePassMs": 6.600000001490116
       }
     },
     "state_shore_live": {
-      "s": 501.3271558015382,
-      "speed": 6.752874231883995,
-      "speedKmh": 24.310347234782384,
+      "s": 501.41259391610146,
+      "speed": 6.876135930836495,
+      "speedKmh": 24.75408935101138,
       "gear": 1,
-      "rpm": 2337.503255629796,
-      "lateralOffset": 1.0997074258782336,
-      "yaw": 4.0042544661795876e-05,
+      "rpm": 2380.432156454727,
+      "lateralOffset": 1.0997040319095606,
+      "yaw": 3.909548667940471e-05,
       "cruise": true,
-      "steering": -5.772270315688e-05,
-      "steerAngle": -3.1747486736284e-05,
-      "wheelSpinFront": 6.844575957748522,
+      "steering": -5.564928138903079e-05,
+      "steerAngle": -3.060710476396694e-05,
+      "wheelSpinFront": 7.095864530188508,
       "paused": false,
       "camera": "Chase",
-      "frameMs": 53.32198481651637,
-      "fps": 18.75399056207398,
+      "quality": "high",
+      "qualityLabel": "High",
+      "dynamicScale": 1,
+      "pixelRatio": 1,
+      "effectivePixelRatio": 1,
+      "shadowMapSize": 2048,
+      "frameMs": 53.70346263648947,
+      "fps": 18.620773240802873,
       "backend": "WebGPU",
       "adapterInfo": "google \u00b7 swiftshader"
     },
@@ -11992,7 +12042,7 @@
   },
   "failure_path": {
     "name": "no_gpu_failure_path",
-    "url": "http://127.0.0.1:38723/?quality=high",
+    "url": "http://127.0.0.1:50313/?quality=high",
     "console": [
       {
         "type": "warning",
@@ -12021,5 +12071,112 @@
       "unique_errors": [],
       "info": []
     }
+  },
+  "quality_tiers": {
+    "name": "quality_tiers_and_switching",
+    "tiers": {
+      "medium": {
+        "quality": "medium",
+        "tier": "medium",
+        "dynamicScale": 1,
+        "effectivePixelRatio": 0.9,
+        "shadowMapSize": 1024,
+        "shadowMapFixed": true,
+        "hudQuality": "Medium",
+        "hudTier": "Medium \u00b7 100%",
+        "hudResolution": "100%",
+        "pressed": [
+          "medium"
+        ],
+        "canvasWidth": 1152,
+        "hudVisible": true,
+        "console_summary": {
+          "total_messages": 1,
+          "error_count": 0,
+          "warning_count": 0,
+          "unique_errors": [],
+          "info": [
+            "[vespera] ready backend=WebGPU adapter=google \u00b7 swiftshader quality=medium terrain=22464v rocks=442 tussocks=1150 pines=58"
+          ]
+        },
+        "page_errors": [],
+        "failed_requests": []
+      },
+      "low": {
+        "quality": "low",
+        "tier": "low",
+        "dynamicScale": 1,
+        "effectivePixelRatio": 0.6375,
+        "shadowMapSize": 1024,
+        "shadowMapFixed": true,
+        "hudQuality": "Low",
+        "hudTier": "Low \u00b7 100%",
+        "hudResolution": "100%",
+        "pressed": [
+          "low"
+        ],
+        "canvasWidth": 816,
+        "hudVisible": true,
+        "console_summary": {
+          "total_messages": 1,
+          "error_count": 0,
+          "warning_count": 0,
+          "unique_errors": [],
+          "info": [
+            "[vespera] ready backend=WebGPU adapter=google \u00b7 swiftshader quality=low terrain=22464v rocks=442 tussocks=1150 pines=58"
+          ]
+        },
+        "page_errors": [],
+        "failed_requests": []
+      }
+    },
+    "runtime_switch": [
+      {
+        "quality": "low",
+        "tier": "low",
+        "dynamicScale": 1,
+        "effectivePixelRatio": 0.6375,
+        "shadowMapSize": 1024,
+        "hudQuality": "Low",
+        "hudTier": "Low \u00b7 100%",
+        "hudResolution": "100%",
+        "pressed": [
+          "low"
+        ],
+        "canvasWidth": 816,
+        "action": "click low button"
+      },
+      {
+        "quality": "high",
+        "tier": "high",
+        "dynamicScale": 1,
+        "effectivePixelRatio": 1,
+        "shadowMapSize": 1024,
+        "hudQuality": "High",
+        "hudTier": "High \u00b7 100%",
+        "hudResolution": "100%",
+        "pressed": [
+          "high"
+        ],
+        "canvasWidth": 1280,
+        "action": "setQuality high"
+      },
+      {
+        "quality": "medium",
+        "tier": "medium",
+        "dynamicScale": 1,
+        "effectivePixelRatio": 0.9,
+        "shadowMapSize": 1024,
+        "hudQuality": "Medium",
+        "hudTier": "Medium \u00b7 100%",
+        "hudResolution": "100%",
+        "pressed": [
+          "medium"
+        ],
+        "canvasWidth": 1152,
+        "action": "KeyV from high"
+      }
+    ],
+    "invalid_set_quality": false
   }
 }

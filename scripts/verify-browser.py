@@ -2,13 +2,15 @@
 """Browser validation for the Vespera slice (M0-M2 core).
 
 Serves dist/ on a loopback port and launches the full Chromium build with the
-work-order WebGPU flags. Three passes:
+work-order WebGPU flags. Four passes:
   1. RTX path: real NVIDIA adapter (boot, adapter check, live loop, HUD, keyboard).
   2. Visual path: same flags plus --use-webgpu-adapter=swiftshader. On Chromium 151
      this machine's NVIDIA Vulkan canvas swapchain fails to import (also on a minimal
      WebGPU clear page), so scene screenshots are captured through Chrome's built-in
      SwiftShader WebGPU adapter instead.
   3. Failure path: GPU/WebGPU disabled, to check the readable error panel.
+  4. Quality path: SwiftShader boot at ?quality=medium and ?quality=low, then HUD button,
+     setQuality, and KeyV runtime switching with zero console errors.
 
 All browser and server processes are owned by this script and closed before exit.
 """
@@ -270,6 +272,62 @@ def run_error_case(url: str, shots: Path) -> dict:
     return result
 
 
+def run_quality_case(base_url: str) -> dict:
+    result = {"name": "quality_tiers_and_switching", "tiers": {}, "runtime_switch": []}
+    args = GPU_ARGS + ["--use-webgpu-adapter=swiftshader"]
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, headless=True, args=args)
+        for tier in ("medium", "low"):
+            console, page_errors, failed_requests = [], [], []
+            page = new_page(browser, {"viewport": {"width": 1280, "height": 720}, "device_scale_factor": 1},
+                            console, page_errors, failed_requests)
+            page.goto(f"{base_url}?quality={tier}", wait_until="domcontentloaded")
+            page.wait_for_function("() => !!window.__vespera", timeout=90000)
+            page.wait_for_timeout(900)
+            result["tiers"][tier] = page.evaluate(
+                "() => { const v = window.__vespera; const q = v.qualityState(); const w = v.world();"
+                " return {quality: v.quality, tier: q.tier, dynamicScale: q.dynamicScale,"
+                " effectivePixelRatio: q.effectivePixelRatio, shadowMapSize: w.shadowMapSize,"
+                " shadowMapFixed: q.shadowMapFixed, hudQuality: document.getElementById('quality').textContent,"
+                " hudTier: document.getElementById('quality-tier').textContent,"
+                " hudResolution: document.getElementById('resolution-scale').textContent,"
+                " pressed: Array.from(document.querySelectorAll('[data-quality]'))."
+                "filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.quality),"
+                " canvasWidth: document.getElementById('scene').width,"
+                " hudVisible: !document.getElementById('hud').classList.contains('hidden')}; }"
+            )
+            result["tiers"][tier]["console_summary"] = summarize_console(console)
+            result["tiers"][tier]["page_errors"] = page_errors
+            result["tiers"][tier]["failed_requests"] = failed_requests
+            if tier == "medium":
+                def snapshot(label: str) -> dict:
+                    page.wait_for_timeout(450)
+                    snap = page.evaluate(
+                        "() => { const v = window.__vespera; const q = v.qualityState();"
+                        " return {quality: v.quality, tier: q.tier, dynamicScale: q.dynamicScale,"
+                        " effectivePixelRatio: q.effectivePixelRatio, shadowMapSize: q.shadowMapSize,"
+                        " hudQuality: document.getElementById('quality').textContent,"
+                        " hudTier: document.getElementById('quality-tier').textContent,"
+                        " hudResolution: document.getElementById('resolution-scale').textContent,"
+                        " pressed: Array.from(document.querySelectorAll('[data-quality]'))."
+                        "filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.quality),"
+                        " canvasWidth: document.getElementById('scene').width}; }"
+                    )
+                    snap["action"] = label
+                    return snap
+
+                page.click('[data-quality="low"]')
+                result["runtime_switch"].append(snapshot("click low button"))
+                page.evaluate("() => window.__vespera.setQuality('high')")
+                result["runtime_switch"].append(snapshot("setQuality high"))
+                page.keyboard.press("KeyV")
+                result["runtime_switch"].append(snapshot("KeyV from high"))
+                result["invalid_set_quality"] = page.evaluate("() => window.__vespera.setQuality('ultra')")
+            page.context.close()
+        browser.close()
+    return result
+
+
 def main() -> int:
     SHOTS.mkdir(exist_ok=True)
     port = free_port()
@@ -279,10 +337,11 @@ def main() -> int:
         rtx = run_rtx_case(url, SHOTS)
         visual = run_visual_case(url, SHOTS)
         failure = run_error_case(url, SHOTS)
+        quality = run_quality_case(url.split("?")[0])
     finally:
         httpd.shutdown()
         httpd.server_close()
-    report = {"rtx_adapter": rtx, "visual_swiftshader": visual, "failure_path": failure}
+    report = {"rtx_adapter": rtx, "visual_swiftshader": visual, "failure_path": failure, "quality_tiers": quality}
     (SHOTS / "browser_report.json").write_text(json.dumps(report, indent=2))
     # Concise console summary to stdout; full log stays in browser_report.json.
     for section in (rtx, visual, failure):
@@ -302,6 +361,15 @@ def main() -> int:
         print("  ", k, "sky", v["regions"]["sky_top"]["mean"], "center", v["regions"]["center"]["mean"], "lower", v["regions"]["lower"]["mean"],
               "bluePx", v["blue_paint_pixels"], "brightPx", v["bright_pixels"])
     print("FAILURE panel:", json.dumps(failure.get("panel")))
+    print("QUALITY tiers:")
+    for tier, data in quality["tiers"].items():
+        summary = data["console_summary"]
+        print("  ", tier, json.dumps({k: data[k] for k in ("quality", "tier", "effectivePixelRatio", "shadowMapSize",
+                                                           "hudQuality", "hudTier", "hudResolution", "pressed",
+                                                           "canvasWidth", "hudVisible")}),
+              "errors:", summary["error_count"], "page_errors:", data["page_errors"])
+    print("QUALITY runtime switch:", json.dumps(quality["runtime_switch"]))
+    print("QUALITY invalid setQuality returns:", quality.get("invalid_set_quality"))
     return 0
 
 

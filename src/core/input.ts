@@ -19,6 +19,7 @@ export class Input {
   private edgeCamera = false;
   private edgePause = false;
   private edgeReset = false;
+  private edgeQualityCycle = false;
   private readonly onKeyDown = (e: KeyboardEvent): void => this.handleDown(e);
   private readonly onKeyUp = (e: KeyboardEvent): void => this.handleUp(e);
   private readonly onBlur = (): void => this.clearHeld();
@@ -32,7 +33,9 @@ export class Input {
   private handleDown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const code = e.code;
-    if (PREVENT_DEFAULT.has(code)) e.preventDefault();
+    const target = e.target as HTMLElement | null;
+    const onControl = Boolean(target?.closest?.('button, input, select, textarea'));
+    if (PREVENT_DEFAULT.has(code) && !(onControl && code === 'Space')) e.preventDefault();
     if (e.repeat) {
       if (code === 'KeyQ' || code === 'KeyE' || /^Digit[0-7]$/.test(code)) e.preventDefault();
       return;
@@ -67,6 +70,9 @@ export class Input {
         break;
       case 'KeyR':
         this.edgeReset = true;
+        break;
+      case 'KeyV':
+        this.edgeQualityCycle = true;
         break;
       default:
         break;
@@ -124,6 +130,12 @@ export class Input {
     return v;
   }
 
+  takeQualityCycle(): boolean {
+    const v = this.edgeQualityCycle;
+    this.edgeQualityCycle = false;
+    return v;
+  }
+
   /** Test/debug helper: clears all held keys and pending edges. */
   reset(): void {
     this.held.clear();
@@ -134,6 +146,7 @@ export class Input {
     this.edgeCamera = false;
     this.edgePause = false;
     this.edgeReset = false;
+    this.edgeQualityCycle = false;
   }
 
   dispose(): void {

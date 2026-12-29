@@ -2,7 +2,15 @@
 import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { GameLoop } from './core/loop';
 import { Input } from './core/input';
-import { QUALITY_BUDGETS, detectQualityTier } from './core/quality';
+import {
+  DynamicResolution,
+  QUALITY_BUDGETS,
+  detectQualityTier,
+  effectivePixelRatio,
+  isQualityTier,
+  nextQualityTier,
+  type QualityTier,
+} from './core/quality';
 import { SLICE_LENGTH, START_STATION, SUN_DIRECTION, sliceRoute } from './route/slice';
 import type { StationPose } from './route/route';
 import { VehicleSim, clearInputEdges, createEmptyInput } from './vehicle/car';
@@ -55,6 +63,9 @@ export interface VesperaDebug {
   sim: VehicleSim;
   model: HuayraModel;
   quality: string;
+  setQuality: (tier: string) => boolean;
+  qualityState: () => QualityState;
+  getQuality: () => QualityState;
   adapterInfo: string;
   backend: string;
   sliceLength: number;
@@ -68,6 +79,22 @@ export interface VesperaDebug {
   renderNow: () => void;
   state: () => Record<string, number | string | boolean>;
   world: () => Record<string, number | string>;
+}
+
+export interface QualityState {
+  tier: QualityTier;
+  label: string;
+  dynamicScale: number;
+  pixelRatio: number;
+  effectivePixelRatio: number;
+  resolutionScale: number;
+  maxPixelRatio: number;
+  minScale: number;
+  maxScale: number;
+  targetFrameMs: number;
+  shadowMapSize: number;
+  bootShadowMapSize: number;
+  shadowMapFixed: boolean;
 }
 
 declare global {
@@ -92,7 +119,9 @@ function describeUnknown(err: unknown): string {
 }
 
 async function boot(): Promise<void> {
-  const quality = QUALITY_BUDGETS[detectQualityTier(window.location.search)];
+  let quality = QUALITY_BUDGETS[detectQualityTier(window.location.search)];
+  // The single sun shadow cascade is allocated once at boot; runtime tier changes leave it fixed.
+  const bootShadowMapSize = quality.shadowMapSize;
 
   hud.setProgress('Checking WebGPU adapter', 0.06);
   await nextFrame();
@@ -116,7 +145,7 @@ async function boot(): Promise<void> {
   // ---------------------------------------------------------------- scene + sky
   const scene = new Scene();
   camera.fov = 58;
-  const sky = buildSky(scene, { shadowMapSize: quality.shadowMapSize });
+  const sky = buildSky(scene, { shadowMapSize: bootShadowMapSize });
   // Procedural equirectangular sky for reflections on the car paint, chrome and glass.
   const environment = createEnvironmentTexture(SUN_DIRECTION);
   scene.environment = environment;
@@ -179,6 +208,72 @@ async function boot(): Promise<void> {
   let cameraPreset = CameraPreset.Chase;
   let snapCamera = true;
   let frameEmaMs = 16.7;
+
+  let dynamicResolution = new DynamicResolution({
+    minScale: quality.minScale,
+    maxScale: quality.maxScale,
+    targetFrameMs: quality.targetFrameMs,
+  });
+  let dynamicScale = dynamicResolution.scale;
+  let appliedPixelRatio = 0;
+
+  function currentPixelRatio(): number {
+    return effectivePixelRatio(quality, window.devicePixelRatio || 1, dynamicScale);
+  }
+
+  function applyRenderSize(force: boolean): void {
+    const ratio = currentPixelRatio();
+    if (force || Math.abs(ratio - appliedPixelRatio) > 1e-4) {
+      appliedPixelRatio = ratio;
+      bundle.renderer.setPixelRatio(ratio);
+      bundle.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    }
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (force || Math.abs(camera.aspect - aspect) > 1e-6) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  function qualityState(): QualityState {
+    return {
+      tier: quality.tier,
+      label: quality.label,
+      dynamicScale,
+      pixelRatio: appliedPixelRatio,
+      effectivePixelRatio: appliedPixelRatio,
+      resolutionScale: quality.resolutionScale,
+      maxPixelRatio: quality.maxPixelRatio,
+      minScale: quality.minScale,
+      maxScale: quality.maxScale,
+      targetFrameMs: quality.targetFrameMs,
+      shadowMapSize: bootShadowMapSize,
+      bootShadowMapSize,
+      shadowMapFixed: true,
+    };
+  }
+
+  function setQuality(tier: string): boolean {
+    if (!isQualityTier(tier)) return false;
+    if (tier !== quality.tier) {
+      quality = QUALITY_BUDGETS[tier];
+      dynamicResolution = new DynamicResolution({
+        minScale: quality.minScale,
+        maxScale: quality.maxScale,
+        targetFrameMs: quality.targetFrameMs,
+      });
+      dynamicScale = dynamicResolution.scale;
+      frameEmaMs = 16.7;
+    }
+    applyRenderSize(true);
+    hud.setQualityState(quality.tier, quality.label, dynamicScale);
+    return true;
+  }
+
+  applyRenderSize(true);
+  hud.setQualityHandler((tier) => {
+    setQuality(tier);
+  });
 
   function updateCarTransform(): void {
     sim.worldPose(carPose, poseScratch);
@@ -318,6 +413,7 @@ async function boot(): Promise<void> {
         loop.paused = !loop.paused;
       }
       if (input.takeCameraCycle()) cycleCamera();
+      if (input.takeQualityCycle()) setQuality(nextQualityTier(quality.tier));
       if (input.takeReset()) {
         sim.reset(START_STATION, true);
         snapCamera = true;
@@ -325,6 +421,14 @@ async function boot(): Promise<void> {
       if (queueHudPaused !== loop.paused) {
         queueHudPaused = loop.paused;
         hud.setPaused(loop.paused);
+      }
+
+      if (!loop.paused && !document.hidden && ms > 0.5) {
+        const nextScale = dynamicResolution.sample(ms);
+        if (Math.abs(nextScale - dynamicScale) > 1e-6) {
+          dynamicScale = nextScale;
+          applyRenderSize(false);
+        }
       }
 
       renderFrame(frameDt);
@@ -339,6 +443,8 @@ async function boot(): Promise<void> {
         cruiseReengage: HUAYRA.cruiseReengage,
         camera: cameraPreset,
         quality: quality.label,
+        qualityTier: quality.tier,
+        dynamicScale,
         fps,
         frameMs: frameEmaMs,
         station: sim.s,
@@ -348,10 +454,7 @@ async function boot(): Promise<void> {
   });
 
   window.addEventListener('resize', () => {
-    bundle.renderer.setPixelRatio(Math.max(0.5, Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio) * quality.resolutionScale));
-    bundle.renderer.setSize(window.innerWidth, window.innerHeight, false);
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    applyRenderSize(true);
   });
 
   // ---------------------------------------------------------------- debug API + first frame
@@ -362,6 +465,7 @@ async function boot(): Promise<void> {
   renderFrame(0);
 
   hud.setProgress('Ready', 1);
+  hud.setQualityState(quality.tier, quality.label, dynamicScale);
   hud.hideLoader();
   loop.start();
 
@@ -369,7 +473,12 @@ async function boot(): Promise<void> {
     route: sliceRoute,
     sim,
     model,
-    quality: quality.tier,
+    get quality() {
+      return quality.tier;
+    },
+    setQuality,
+    qualityState,
+    getQuality: () => qualityState(),
     adapterInfo: bundle.adapterInfo,
     backend: bundle.backend,
     sliceLength: SLICE_LENGTH,
@@ -418,6 +527,12 @@ async function boot(): Promise<void> {
       wheelSpinFront: sim.wheelSpinFront,
       paused: loop.paused,
       camera: cameraPreset,
+      quality: quality.tier,
+      qualityLabel: quality.label,
+      dynamicScale,
+      pixelRatio: appliedPixelRatio,
+      effectivePixelRatio: appliedPixelRatio,
+      shadowMapSize: bootShadowMapSize,
       frameMs: frameEmaMs,
       fps: 1000 / frameEmaMs,
       backend: bundle.backend,
@@ -431,7 +546,7 @@ async function boot(): Promise<void> {
       rocks: scatter.rocks,
       tussocks: scatter.tussocks,
       pines: scatter.pines,
-      shadowMapSize: quality.shadowMapSize,
+      shadowMapSize: bootShadowMapSize,
       scenePassMs: passes.timings.scenePassMs,
     }),
   };

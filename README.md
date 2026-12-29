@@ -1,6 +1,6 @@
 # Vespera slice
 
-Vespera is an original scenic driving demo. This repository holds the M0 to M2 core vertical slice: a 1 km caldera tarn route, a procedural Pagani Huayra Roadster fan model, a 240 Hz arcade vehicle model, and a Three.js 0.188 WebGPU + TSL renderer.
+Vespera is an original scenic driving demo. This repository holds the M0 to M3 core and look development slice: a 1 km caldera tarn route, a procedural Pagani Huayra Roadster fan model, a 240 Hz arcade vehicle model, a Three.js 0.188 WebGPU + TSL renderer, and runtime quality controls with dynamic resolution.
 
 **Fan-made, non-commercial. Not affiliated with Pagani.** All geometry, terrain, shaders, and code are original. No official models, photos, badges, logos, paints, or trade dress are used.
 
@@ -29,8 +29,25 @@ python3 scripts/verify-browser.py
 | C | Cycle camera: Chase, Cinema, Bonnet, Driver, Touring, Portrait, Drone |
 | P or Esc | Pause |
 | R | Reset to the shore start |
+| V | Cycle quality tier: High, Medium, Low (same as the HUD quality buttons) |
 
 Scenic Cruise follows the right lane at 24 m/s and shifts automatically. Any driver input switches to manual mode. Scenic Cruise re-engages after 2.5 s with no driver input.
+
+## Quality and dynamic resolution
+
+Boot with `?quality=high`, `?quality=medium`, or `?quality=low`. The default is `high`. The HUD top right panel shows the current tier and dynamic resolution percentage, and has clickable High, Medium, and Low buttons. Press `V` to cycle tiers from the keyboard.
+
+| Tier | Shadow map | Max pixel ratio | Base resolution scale | Dynamic scale range | Frame target |
+|---|---|---|---|---|---|
+| High | 2048 | 1.5 | 1.0 | 0.65 to 1.0 | 18.2 ms |
+| Medium | 1024 | 1.0 | 0.9 | 0.6 to 1.0 | 19.5 ms |
+| Low | 1024 | 0.85 | 0.75 | 0.5 to 1.0 | 21.0 ms |
+
+`window.__vespera.quality` returns the active tier. `window.__vespera.setQuality('high' | 'medium' | 'low')` switches tiers at runtime, updates the HUD and HUD quality buttons, and applies the new pixel ratio, canvas size, and camera aspect immediately. `window.__vespera.qualityState()` (also exposed as `getQuality()`) returns the tier, dynamic scale, effective pixel ratio, tier limits, and shadow map state. `window.__vespera.state()` also includes the tier, dynamic scale, pixel ratio, and shadow map size.
+
+Dynamic resolution is handled by `DynamicResolution` in `src/core/quality.ts`. It smooths frame time with an EMA, ignores a warmup period after boot or a tier switch, and adjusts scale in small steps (0.05 down, 0.025 up) with hysteresis, dwell counters, and a cooldown between changes. It lowers scale when the EMA is more than 12 percent above the tier target, raises it when the EMA is more than 6 percent below the target, and clamps to the tier minimum and maximum. The targets include slight headroom so a 60 Hz vsynced 16.7 ms frame counts as comfortably fast and can recover scale after a slowdown. Sampling stops while paused or while the tab is hidden. The renderer is resized only when the scale actually changes. The minimums (0.65 high, 0.6 medium, 0.5 low) keep SwiftShader validation screenshots readable at its roughly 10 fps rate.
+
+The single sun shadow cascade is allocated once at boot with the boot tier shadow map size. Runtime tier changes do not resize or reallocate the shadow map, so `world().shadowMapSize` reports the fixed boot size and `qualityState().shadowMapFixed` is `true`. Terrain, road, water, scatter, and terrain/rock/tussock/pine counts stay fixed across tiers because per-tier scatter draw budgets are not implemented.
 
 ## Layout
 
@@ -40,10 +57,11 @@ Scenic Cruise follows the right lane at 24 m/s and shifts automatically. Any dri
 - `src/vehicle/car.ts`: 240 Hz fixed-step simulation, allocation-free and deterministic.
 - `src/vehicle/cruise.ts`: Scenic Cruise PD controller and automatic shift policy.
 - `src/vehicle/huayra.ts`: procedural fan model with the `HuayraRoadster` node and material slot contract.
+- `src/core/quality.ts`: quality budgets, `?quality` detection, effective pixel ratio helper, and the deterministic `DynamicResolution` controller.
 - `src/world/*`: terrain, road, water, scatter, sky and sun cascade.
 - `src/render/*`: WebGPU renderer setup, TSL car and world materials, procedural environment map, passes.
 - `src/ui/hud.ts`, `index.html`: loader, error panel, HUD.
-- `tests/*.test.mjs`: route and vehicle tests. Run with `npm test`.
+- `tests/*.test.mjs`: route, vehicle, world, and quality tests. Run with `npm test`.
 
 ## Model constants that are not in the work order
 
@@ -55,4 +73,4 @@ On this machine, Chromium 151 (the work order's `chromium-1234` build) has a GPU
 
 ## Not included yet (M3 and later)
 
-Quality switching at runtime, temporal accumulation, capture film, audio, and settings.
+Temporal accumulation, capture film, audio, and a full settings panel.
