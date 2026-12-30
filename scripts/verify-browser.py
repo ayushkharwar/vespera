@@ -18,6 +18,7 @@ import functools
 import http.server
 import io
 import json
+import math
 import os
 import socket
 import sys
@@ -75,6 +76,11 @@ def free_port() -> int:
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".hdr": "application/octet-stream",
+    }
+
     def log_message(self, fmt, *args):
         pass
 
@@ -157,11 +163,28 @@ def summarize_console(console: list) -> dict:
     }
 
 
-def attach_page(page, console, page_errors, failed_requests):
+def is_hdr_asset_url(url: str) -> bool:
+    path = url.split("?", 1)[0].lower()
+    return path.endswith(".hdr") or "/assets/sky/" in path
+
+
+def attach_page(page, console, page_errors, failed_requests, hdr_requests=None):
     page.add_init_script(GPU_ERROR_CAPTURE_SCRIPT)
     page.on("console", lambda msg: console.append({"type": msg.type, "text": msg.text}))
     page.on("pageerror", lambda err: page_errors.append(str(err)))
     page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
+    def on_response(response):
+        if response.status >= 400:
+            failed_requests.append({"url": response.url, "failure": f"HTTP {response.status}"})
+        if hdr_requests is not None and is_hdr_asset_url(response.url):
+            hdr_requests.append(
+                {
+                    "url": response.url,
+                    "status": response.status,
+                    "content_type": response.headers.get("content-type"),
+                }
+            )
+    page.on("response", on_response)
     return page
 
 
@@ -202,17 +225,33 @@ def gpu_error_state(page):
 
 
 def run_rtx_case(url: str, shots: Path) -> dict:
-    result = {"name": "rtx_adapter", "url": url, "console": [], "page_errors": [], "failed_requests": [], "screenshots": []}
+    result = {
+        "name": "rtx_adapter",
+        "url": url,
+        "console": [],
+        "page_errors": [],
+        "failed_requests": [],
+        "hdr_requests": [],
+        "screenshots": [],
+    }
     with sync_playwright() as p:
         with headed_x11_context(p, (1600, 900)) as ctx:
-            page = attach_page(first_page(ctx), result["console"], result["page_errors"], result["failed_requests"])
+            page = attach_page(
+                first_page(ctx),
+                result["console"],
+                result["page_errors"],
+                result["failed_requests"],
+                hdr_requests=result["hdr_requests"],
+            )
             page.goto(url, wait_until="domcontentloaded")
             page.wait_for_function("() => !!window.__vespera", timeout=90000)
             result["info"] = page.evaluate(
                 "() => ({adapterInfo: window.__vespera.adapterInfo, backend: window.__vespera.backend,"
                 " adapterPreference: window.__vespera.adapterPreference,"
                 " quality: window.__vespera.quality, loaderHidden: document.getElementById('loader').classList.contains('hidden'),"
-                " hudVisible: !document.getElementById('hud').classList.contains('hidden')})"
+                " hudVisible: !document.getElementById('hud').classList.contains('hidden'),"
+                " environment: (() => { const s = window.__vespera.state();"
+                " return {environmentSource: s.environmentSource, toneMapping: s.toneMapping, exposure: s.exposure}; })()})"
             )
             result["world"] = page.evaluate("() => window.__vespera.world()")
             page.wait_for_timeout(3000)
@@ -265,17 +304,34 @@ def run_rtx_case(url: str, shots: Path) -> dict:
 
 
 def run_visual_case(url: str, shots: Path) -> dict:
-    result = {"name": "visual_hardware_adapter", "url": url, "console": [], "page_errors": [], "failed_requests": [], "screenshots": {}, "image_stats": {}}
+    result = {
+        "name": "visual_hardware_adapter",
+        "url": url,
+        "console": [],
+        "page_errors": [],
+        "failed_requests": [],
+        "hdr_requests": [],
+        "screenshots": {},
+        "image_stats": {},
+    }
     with sync_playwright() as p:
         with headed_x11_context(p, (1600, 900)) as ctx:
-            page = attach_page(first_page(ctx), result["console"], result["page_errors"], result["failed_requests"])
+            page = attach_page(
+                first_page(ctx),
+                result["console"],
+                result["page_errors"],
+                result["failed_requests"],
+                hdr_requests=result["hdr_requests"],
+            )
             page.goto(url, wait_until="domcontentloaded")
             page.wait_for_function("() => !!window.__vespera", timeout=90000)
             page.wait_for_timeout(600)
             result["info"] = page.evaluate(
                 "() => ({adapterInfo: window.__vespera.adapterInfo, backend: window.__vespera.backend,"
                 " adapterPreference: window.__vespera.adapterPreference,"
-                " quality: window.__vespera.quality, world: window.__vespera.world()})"
+                " quality: window.__vespera.quality, world: window.__vespera.world(),"
+                " environment: (() => { const s = window.__vespera.state();"
+                " return {environmentSource: s.environmentSource, toneMapping: s.toneMapping, exposure: s.exposure}; })()})"
             )
 
             def shot(key: str, name: str, settle_ms: int = 700):
@@ -450,6 +506,47 @@ def run_quality_case(base_url: str) -> dict:
     return result
 
 
+def valid_tone_mapping(value) -> bool:
+    if not isinstance(value, str):
+        return False
+    text = value.strip().lower().replace("_", "").replace("-", "").replace(" ", "")
+    return bool(text) and (text.startswith("agx") or text.startswith("aces"))
+
+
+def positive_finite_number(value) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
+
+
+def environment_contract_ok(
+    env: dict,
+    info: dict,
+    state: dict,
+    console_summary: dict,
+    page_errors: list,
+    failed_requests: list,
+    hdr_requests: list,
+) -> bool:
+    source = env.get("environmentSource")
+    return (
+        isinstance(source, str)
+        and source.strip().lower().endswith(".hdr")
+        and valid_tone_mapping(env.get("toneMapping"))
+        and positive_finite_number(env.get("exposure"))
+        and info.get("backend") == "WebGPU"
+        and state.get("backend") == "WebGPU"
+        and console_summary.get("error_count") == 0
+        and console_summary.get("warning_count") == 0
+        and not page_errors
+        and not failed_requests
+        and all(entry.get("status") == 200 for entry in hdr_requests)
+    )
+
+
 def main() -> int:
     if not os.environ.get("DISPLAY"):
         print("ERROR: DISPLAY is not set. Run through npm run verify:browser (xvfb-run) or an X11 display.", file=sys.stderr)
@@ -478,7 +575,7 @@ def main() -> int:
     runtime_switch = quality.get("runtime_switch", [])
     dof_chase = visual.get("dof_chase", {})
     dof_cinema = visual.get("dof_cinema", {})
-    checks = {
+    existing_checks = {
         "rtx_adapter_nvidia": "nvidia" in rtx_info.get("adapterInfo", "").lower()
         and rtx_info.get("backend") == "WebGPU"
         and rtx_info.get("adapterPreference") == "high-performance",
@@ -569,6 +666,34 @@ def main() -> int:
         "failure_panel": "No WebGPU adapter" in failure.get("panel", {}).get("title", "")
         and failure.get("panel", {}).get("hudHidden") is True,
     }
+    env_rtx = rtx.get("state_live", {})
+    env_visual = visual.get("state_shore_live", {})
+    rtx_hdr = rtx.get("hdr_requests", [])
+    visual_hdr = visual.get("hdr_requests", [])
+    hdr_environment_active = (
+        environment_contract_ok(
+            env_rtx,
+            rtx_info,
+            rtx.get("state_live", {}),
+            rtx["console_summary"],
+            rtx["page_errors"],
+            rtx["failed_requests"],
+            rtx_hdr,
+        )
+        and environment_contract_ok(
+            env_visual,
+            visual_info,
+            visual.get("state_shore_live", {}),
+            visual["console_summary"],
+            visual["page_errors"],
+            visual["failed_requests"],
+            visual_hdr,
+        )
+    )
+    checks = {
+        **existing_checks,
+        "hdr_environment_active": hdr_environment_active and all(existing_checks.values()),
+    }
     report["checks"] = checks
     (SHOTS / "browser_report.json").write_text(json.dumps(report, indent=2))
     # Concise console summary to stdout; full log stays in browser_report.json.
@@ -578,12 +703,14 @@ def main() -> int:
         print("  info:", section["console_summary"].get("info"))
         print("  page_errors:", section["page_errors"], "failed_requests:", section.get("failed_requests"))
     print("RTX state:", json.dumps(rtx.get("state_live")))
+    print("RTX environment:", json.dumps(rtx_info.get("environment")), "hdr requests:", json.dumps(rtx_hdr))
     print("RTX hud:", json.dumps(rtx.get("hud")))
     print("RTX gpu errors:", json.dumps(rtx.get("gpu_error_capture")))
     print("RTX cameras:", rtx.get("camera_cycle_keys"), "pause:", rtx.get("pause_check"), rtx.get("pause_resumed"))
     print("RTX manual after W:", json.dumps(rtx.get("manual_after_W")))
     print("RTX manual stays manual:", json.dumps(rtx.get("manual_after_hands_free")))
     print("VISUAL info:", json.dumps(visual.get("info")))
+    print("VISUAL environment:", json.dumps(visual_info.get("environment")), "hdr requests:", json.dumps(visual_hdr))
     print("VISUAL hud:", json.dumps(visual.get("hud")))
     print("VISUAL film capture:", json.dumps(visual.get("film_capture")))
     print("VISUAL gpu errors:", json.dumps(visual.get("gpu_error_capture")))

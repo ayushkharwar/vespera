@@ -79,10 +79,17 @@ READ_STATE_JS = """
   const v = window.__vespera;
   const st = v.state();
   const q = v.qualityState();
+  const w = v.world();
   const canvas = document.getElementById('scene');
   return {
     state: st,
     qualityState: q,
+    world: {
+      scenePassMs: w.scenePassMs,
+      depthOfField: w.depthOfField,
+      shadowMapSize: w.shadowMapSize,
+      shadowCascades: w.shadowCascades,
+    },
     canvas: canvas
       ? {
           width: canvas.width,
@@ -107,6 +114,7 @@ async ({durationMs, pollScale}) => {
   const canvas = document.getElementById('scene');
   const readResolution = () => {
     const st = v.state();
+    const w = v.world();
     return {
       dynamicScale: st.dynamicScale,
       pixelRatio: st.pixelRatio,
@@ -118,10 +126,12 @@ async ({durationMs, pollScale}) => {
       speed: st.speed,
       cruise: st.cruise,
       camera: st.camera,
+      scenePassMs: w.scenePassMs,
     };
   };
   return await new Promise((resolve) => {
     const intervals = [];
+    const scenePassSamples = [];
     const scaleChanges = [];
     let firstTs = null;
     let lastTs = null;
@@ -148,11 +158,13 @@ async ({durationMs, pollScale}) => {
         lastTs = now;
         frameCount = 1;
         recordScale(now, 0);
+        scenePassSamples.push(+(v.world().scenePassMs || 0).toFixed(3));
       } else {
         intervals.push(+(now - lastTs).toFixed(3));
         lastTs = now;
         frameCount++;
         recordScale(now, now - firstTs);
+        scenePassSamples.push(+(v.world().scenePassMs || 0).toFixed(3));
       }
       if (now - firstTs >= durationMs) {
         resolve({
@@ -160,6 +172,7 @@ async ({durationMs, pollScale}) => {
           samples: intervals.length,
           elapsed_ms: +(now - firstTs).toFixed(3),
           intervals,
+          scenePassSamples,
           scaleChanges,
           end: readResolution(),
         });
@@ -249,6 +262,23 @@ def summarize_intervals(sample: dict) -> dict:
     }
 
 
+def summarize_scene_pass(samples: list) -> dict:
+    values = [float(v) for v in samples if isinstance(v, (int, float)) and v >= 0]
+    if not values:
+        return {"sample_count": 0}
+    ordered = sorted(values)
+    mean_ms = sum(values) / len(values)
+    return {
+        "sample_count": len(values),
+        "mean_ms": round(mean_ms, 3),
+        "p50_ms": round(percentile(ordered, 50), 3),
+        "p95_ms": round(percentile(ordered, 95), 3),
+        "p99_ms": round(percentile(ordered, 99), 3),
+        "min_ms": round(ordered[0], 3),
+        "max_ms": round(ordered[-1], 3),
+    }
+
+
 def scale_uniform(changes: list, key: str, expected: float) -> bool:
     return all(abs((c.get(key) if c.get(key) is not None else -1) - expected) < 1e-6 for c in changes)
 
@@ -262,6 +292,8 @@ def check_locked_state(entry: dict, width: int, height: int, changes: list, end_
     end_q = end["qualityState"]
     start_canvas = start["canvas"] or {}
     end_canvas = end["canvas"] or {}
+    start_world = start.get("world") or {}
+    end_world = end.get("world") or {}
     return {
         "paused_start_end": start_state.get("paused") is True and end_state.get("paused") is True,
         "paused_during_sampling": all(c.get("paused") is True for c in changes)
@@ -279,6 +311,10 @@ def check_locked_state(entry: dict, width: int, height: int, changes: list, end_
         and all(c.get("canvasWidth") == width and c.get("canvasHeight") == height for c in changes),
         "camera_chase": start_state.get("camera") == "Chase" and end_state.get("camera") == "Chase",
         "quality_high": start_q.get("tier") == "high" and end_q.get("tier") == "high",
+        "scene_pass_ms_recorded": isinstance(start_world.get("scenePassMs"), (int, float))
+        and start_world.get("scenePassMs") >= 0
+        and isinstance(end_world.get("scenePassMs"), (int, float))
+        and end_world.get("scenePassMs") >= 0,
     }
 
 
@@ -289,6 +325,8 @@ def check_dynamic_state(entry: dict, width: int, height: int, changes: list, end
     end_state = end["state"]
     start_q = start["qualityState"]
     end_q = end["qualityState"]
+    start_world = start.get("world") or {}
+    end_world = end.get("world") or {}
     return {
         "live_start_end": start_state.get("paused") is False and end_state.get("paused") is False,
         "live_during_sampling": all(c.get("paused") is False for c in changes)
@@ -299,6 +337,10 @@ def check_dynamic_state(entry: dict, width: int, height: int, changes: list, end
         "camera_ok": bool(entry.get("cameraOk", True)),
         "viewport_match": (start.get("inner") or {}).get("width") == width
         and (start.get("inner") or {}).get("height") == height,
+        "scene_pass_ms_recorded": isinstance(start_world.get("scenePassMs"), (int, float))
+        and start_world.get("scenePassMs") >= 0
+        and isinstance(end_world.get("scenePassMs"), (int, float))
+        and end_world.get("scenePassMs") >= 0,
     }
 
 
@@ -315,6 +357,7 @@ def format_row(name: str, metrics: dict, mode: dict) -> str:
         f"{name:<15} {metrics.get('avg_fps', 0):>8.2f} {metrics.get('one_percent_low_fps', 0):>10.2f} "
         f"{metrics.get('mean_frame_ms', 0):>8.2f} {metrics.get('p50_frame_ms', 0):>7.2f} "
         f"{metrics.get('p95_frame_ms', 0):>7.2f} {metrics.get('p99_frame_ms', 0):>7.2f} "
+        f"{((mode.get('scenePassMs') or {}).get('mean_ms', 0)):>8.2f} "
         f"{metrics.get('sample_count', 0):>7d}  "
         f"{scale_start:.3f}->{scale_end:.3f}  {ratio_start:.3f}->{ratio_end:.3f}  "
         f"{start_canvas.get('width')}x{start_canvas.get('height')}->{end_canvas.get('width')}x{end_canvas.get('height')}"
@@ -363,6 +406,12 @@ def main() -> int:
                 page.wait_for_function("() => !!window.__vespera", timeout=90000)
                 locked_setup = page.evaluate(LOCKED_SETUP_JS)
                 result["setup"] = {"locked": locked_setup}
+                result["gpu"] = page.evaluate(
+                    "() => ({adapterInfo: window.__vespera.adapterInfo, backend: window.__vespera.backend,"
+                    " adapterPreference: window.__vespera.adapterPreference,"
+                    " userAgent: navigator.userAgent, platform: navigator.platform,"
+                    " hardwareConcurrency: navigator.hardwareConcurrency})"
+                )
 
                 # Mode 1: locked native resolution, paused frozen Chase scene.
                 page.wait_for_timeout(args.locked_warmup_ms)
@@ -379,8 +428,10 @@ def main() -> int:
                     "end": locked_end,
                     "sampling_end": locked_sample["end"],
                     "metrics": summarize_intervals(locked_sample),
+                    "scenePassMs": summarize_scene_pass(locked_sample["scenePassSamples"]),
                     "scale_changes_during_sampling": locked_sample["scaleChanges"],
                     "frame_intervals_ms": locked_sample["intervals"],
+                    "scene_pass_samples_ms": locked_sample["scenePassSamples"],
                     "frames": locked_sample["frames"],
                     "checks": {},
                 }
@@ -407,8 +458,10 @@ def main() -> int:
                     "end": dynamic_end,
                     "sampling_end": dynamic_sample["end"],
                     "metrics": summarize_intervals(dynamic_sample),
+                    "scenePassMs": summarize_scene_pass(dynamic_sample["scenePassSamples"]),
                     "scale_changes_during_sampling": dynamic_sample["scaleChanges"],
                     "frame_intervals_ms": dynamic_sample["intervals"],
+                    "scene_pass_samples_ms": dynamic_sample["scenePassSamples"],
                     "frames": dynamic_sample["frames"],
                     "checks": {},
                 }
@@ -452,6 +505,7 @@ def main() -> int:
             "camera": "Chase",
             "quality": "high",
         },
+        "gpu": result.get("gpu", {}),
         "setup": result["setup"],
         "modes": result["modes"],
         "console_summary": result["console_summary"],
@@ -464,10 +518,15 @@ def main() -> int:
 
     header = (
         f"{'mode':<15} {'avg FPS':>8} {'1% low FPS':>10} {'mean ms':>8} {'p50 ms':>7} "
-        f"{'p95 ms':>7} {'p99 ms':>7} {'samples':>7}  {'scale start->end':<15} "
+        f"{'p95 ms':>7} {'p99 ms':>7} {'scene ms':>8} {'samples':>7}  {'scale start->end':<15} "
         f"{'ratio start->end':<15}  canvas start->end"
     )
     print(f"== Vespera perf label={args.label} (Xvfb, {width}x{height}, High) ==")
+    gpu = result.get("gpu") or {}
+    print(
+        f"gpu: adapter={gpu.get('adapterInfo')} backend={gpu.get('backend')} "
+        f"preference={gpu.get('adapterPreference')}"
+    )
     print(header)
     print(
         format_row(
