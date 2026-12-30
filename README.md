@@ -67,7 +67,7 @@ Manual driving is free-roam on land. You can leave the road, drive across the ca
 - **Volumetric smoke:** 25 emitters and 173 instanced billboard cards with procedural domain-warped noise, sun-lit shading, depth fade, drift, and impact bursts.
 - **Cascaded shadows:** 4 sun shadow cascades covering roughly 35 m, 126 m, 315 m, and 700 m around the camera, using Three.js `CSMShadowNode`.
 - **Voronoi fracture and rigid bodies:** 8 breakable basalt columns/boulders fracturing into 60 Voronoi-cell shards with gravity, bounce, friction, angular velocity, sleep, and car speed loss.
-- **Depth of field:** TSL post-processing focused on the car, scaled by quality tier (High 1.0, Medium 0.65, Low off).
+- **Depth of field:** disabled in all cameras by user request (2026-12-30), so every view stays sharp. The post pipeline always uses the no-DOF output path; the `DepthOfFieldNode` helpers remain in `src/render/passes.ts` but are not connected.
 
 ## Quality and dynamic resolution
 
@@ -81,7 +81,7 @@ The renderer requests the `high-performance` WebGPU adapter by default. Add `?ad
 | Medium | 1024 | 65% (416 rocks, 2730 tussocks, 123 pines, 234 shrubs, 279 ferns) | 1.0 | 0.9 | 0.6 to 1.0 | 19.5 ms |
 | Low | 1024 | 40% (256 rocks, 1680 tussocks, 76 pines, 144 shrubs, 172 ferns) | 0.85 | 0.75 | 0.5 to 1.0 | 21.0 ms |
 
-`window.__vespera.quality` returns the active tier. `window.__vespera.setQuality('high' | 'medium' | 'low')` switches tiers at runtime, updates the HUD and HUD quality buttons, and applies the new pixel ratio, canvas size, camera aspect, shadow map sizes, scatter draw budgets, and depth-of-field strength immediately. `window.__vespera.qualityState()` (also exposed as `getQuality()`) returns the tier, dynamic scale, effective pixel ratio, tier limits, and shadow map state. `window.__vespera.state()` also includes the tier, dynamic scale, pixel ratio, shadow map size, world position, heading, road/off-road state, and roll. `window.__vespera.world()` reports terrain, scatter, smoke, fracture, cascade, and depth-of-field counts plus active scatter counts.
+`window.__vespera.quality` returns the active tier. `window.__vespera.setQuality('high' | 'medium' | 'low')` switches tiers at runtime, updates the HUD and HUD quality buttons, and applies the new pixel ratio, canvas size, camera aspect, shadow map sizes, and scatter draw budgets immediately. `window.__vespera.qualityState()` (also exposed as `getQuality()`) returns the tier, dynamic scale, effective pixel ratio, tier limits, and shadow map state. `window.__vespera.state()` also includes the tier, dynamic scale, pixel ratio, shadow map size, world position, heading, road/off-road state, roll, and depth-of-field strength (always 0 while disabled). `window.__vespera.world()` reports terrain, scatter, smoke, fracture, cascade, and depth-of-field state and strength plus active scatter counts.
 
 Dynamic resolution is handled by `DynamicResolution` in `src/core/quality.ts`. It smooths frame time with an EMA, ignores a warmup period after boot or a tier switch, and adjusts scale in small steps (0.05 down, 0.025 up) with hysteresis, dwell counters, and a cooldown between changes. It lowers scale when the EMA is more than 12 percent above the tier target, raises it when the EMA is more than 6 percent below the target, and clamps to the tier minimum and maximum. The targets include slight headroom so a 60 Hz vsynced 16.7 ms frame counts as comfortably fast and can recover scale after a slowdown. Sampling stops while paused or while the tab is hidden. The renderer is resized only when the scale actually changes. The minimums (0.65 high, 0.6 medium, 0.5 low) keep SwiftShader validation screenshots readable at its roughly 10 fps rate.
 
@@ -89,13 +89,13 @@ The 4 sun shadow cascades start at the boot tier shadow map size. Runtime tier c
 
 ## Post-processing
 
-`RenderPasses` in `src/render/passes.ts` drives a Three.js 0.188 `RenderPipeline` with a TSL node graph. Each frame keeps one scene pass (`pass(scene, camera)`) with the 4 sun shadow cascades, depth-of-field filtering focused on the car, and the fullscreen post pass:
+`RenderPasses` in `src/render/passes.ts` drives a Three.js 0.188 `RenderPipeline` with a TSL node graph. Each frame keeps one scene pass (`pass(scene, camera)`) with the 4 sun shadow cascades and the fullscreen post pass:
 
 1. Linear HDR grade, before tone mapping: gentle contrast around a low linear pivot (0.06, gain 1.03), mild saturation (1.05), and a split tone that cools shadows and warms highlights.
 2. `renderOutput()` applies the existing ACES Filmic tone mapping, exposure 1.02, and sRGB output conversion. Tone mapping and exposure are unchanged from the earlier look.
 3. Display-space finish: a soft radial vignette (about 11 percent at the side edges and 14 percent at the corners, centre unchanged), low-amplitude animated hash grain weighted toward midtones, and static sub-LSB dither. Grain is triangular noise capped near plus or minus 5 of 255 in midtones, with a new seed each live frame.
 
-`RenderPipeline.outputColorTransform` is set to `false` so the graph can run vignette and grain after `renderOutput()`. Depth of field uses `DepthOfFieldNode` on the scene pass depth, defaults to focus on the car, scales with quality (High 1.0, Medium 0.65, Low off), and remains part of the same scene-pass pipeline used by film capture. The pass targets follow the renderer drawing buffer, so quality tiers and dynamic resolution resizes work without extra hooks. The pipeline has no bloom, SSAO, or extra scene renders. `world().scenePassMs` still reports the render call time (`RenderPasses.timings.scenePassMs`, now around the whole pipeline submission).
+`RenderPipeline.outputColorTransform` is set to `false` so the graph can run vignette and grain after `renderOutput()`. Depth of field is disabled in all cameras with `passes.setDepthOfField(0)`, so the pipeline uses the sharp no-DOF output (the `DepthOfFieldNode` path stays available for later post work). It remains part of the same scene-pass pipeline used by film capture. The pass targets follow the renderer drawing buffer, so quality tiers and dynamic resolution resizes work without extra hooks. The pipeline has no bloom, SSAO, or extra scene renders. `world().scenePassMs` still reports the render call time (`RenderPasses.timings.scenePassMs`, now around the whole pipeline submission).
 
 ## Film capture
 
@@ -112,6 +112,17 @@ const dataUrl = await window.__vespera.captureFilmDataUrl(0);
 
 `captureFilm(options)` accepts `{ exposureStops?: number[], download?: boolean, width?: number, height?: number }`. Stops are exposure offsets in EV (`multiplier = 2^stop`), clamped to -12 to +12 stops. Capture stops the `GameLoop`, renders each stop with `renderer.toneMappingExposure = 1.02 * multiplier`, restores exposure and the screen frame, and restarts the loop even if an error occurs. Concurrent captures are queued. With `download: true` (the default) it calls `downloadPng()` for each frame using names like `vespera_film_<stamp>_stop_m1.png`. It returns `{ width, height, baseExposure, frames: [{ stop, multiplier, dataUrl, width, height }] }`. `captureFilmDataUrl(stop = 0)` is a quick one-frame helper returning the PNG data URL. `FilmCapture.available` is `true`.
 
+## Look comparison and performance
+
+After `npm run build`, use the fixed-state capture and benchmark scripts:
+
+```sh
+xvfb-run -a -s '-screen 0 2560x1440x24' python3 scripts/capture-look.py --label look --out /tmp/vespera-look
+xvfb-run -a -s '-screen 0 2560x1440x24' python3 scripts/benchmark-look.py --label perf --out /tmp/vespera-perf.json
+```
+
+`capture-look.py` captures chase (`s=545`), cinema (`s=620`), driver (`s=660`), and drone (`s=430`) at 1600x900 and 2560x1440 with the simulation paused, the pause overlay hidden, High quality, and the internal scale locked to 1.0. `benchmark-look.py` samples 10 s of requestAnimationFrame intervals at 2560x1440 in locked-native mode (paused, scale 1.0) and dynamically scaled live mode, and reports average FPS, 1% low FPS, mean frame time, and p50/p95/p99 frame times. Omit `xvfb-run` to benchmark on the real X11 display. Keep output paths outside the repo.
+
 ## Layout
 
 - `src/route/route.ts`: closed arc-length route, `stationPose(s)`, curvature, nearest point.
@@ -124,10 +135,12 @@ const dataUrl = await window.__vespera.captureFilmDataUrl(0);
 - `src/world/*`: procedural terrain, road, Gerstner water, instanced scatter, atmospheric sky, cascaded shadows, volumetric smoke, Voronoi fracture/rigid bodies, and drive-surface queries.
 - `src/render/*`: WebGPU renderer setup, TSL car and world materials, procedural environment map, `RenderPasses` post pipeline.
 - `src/capture/film.ts`: offscreen multi-exposure PNG capture, exposure helpers, `downloadPng()`.
-- `src/ui/hud.ts`, `index.html`: loader, error panel, HUD.
+- `src/ui/hud.ts`, `index.html`: loader, error panel, compact HUD.
 - `scripts/launch-vespera-rtx.sh`: headed X11 Chromium launcher with the verified NVIDIA WebGPU flags and an isolated profile.
 - `scripts/verify-browser.py`: headed X11 Chromium verification under Xvfb, with isolated profiles and GPU validation-error capture.
+- `scripts/capture-look.py`, `scripts/benchmark-look.py`: locked-state fixed-spot screenshot and native/dynamic performance harnesses.
 - `tests/*.test.mjs`: route, free-roam vehicle, world, materials, cascaded shadows, DOF helpers, smoke, fracture/rigid bodies, quality, and film tests. Run with `npm test`.
+- `ASSETS.md`: licence log for any future CC0/CC-BY assets (current assets are original and procedural).
 
 ## Model constants that are not in the work order
 

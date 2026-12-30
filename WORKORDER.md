@@ -317,4 +317,54 @@ Never use `pkill -f` with a command that matches your own shell. Kill only your 
 - Ordinary Wayland Chromium launches can still hit the upstream bug; `?adapter=low-power` remains a secondary Intel iGPU option.
 - Graphics pass: clearcoat paint, Fresnel reflections, procedural terrain, instanced foliage, Gerstner water, atmospheric scattering, volumetric smoke, 4 cascaded shadows, Voronoi fracture with rigid-body shards, and depth of field.
 - Driving: manual mode is the default with no automatic Scenic Cruise re-engagement; free-roam land driving with road/off-road traction, slope gravity, terrain pitch/roll, and shoreline blocking.
-- Next action: start M4 audio and settings.
+- Look overhaul started on 2026-12-30 (see section 10). Audio and settings are paused.
+
+---
+
+## 10. Look overhaul (2026-12-30, user rules, overrides earlier look notes)
+
+**Goal:** make Vespera look near-photoreal, AAA-quality photorealistic rendering, not cinematic post-processing alone. Judge by screenshots, not by passing tests. Keep the current 1 km vertical slice until its visual quality is exceptional. Avoid unnecessary feature expansion.
+
+**Priorities:** physically believable HDR lighting, environment-consistent reflections, high-quality geometry, PBR materials, atmospheric realism, and temporal stability.
+
+**Rules (override earlier sections where they conflict):**
+
+- CC0 and CC-BY assets are allowed (Poly Haven, ambientCG, Sketchfab). Log source and licence in `ASSETS.md`. No game rips. No brand logos or official trade dress.
+- Tests that lock the old look (scatter counts, DOF default) may be updated.
+- Preserve Three.js WebGPU plus TSL, physics, and controls.
+- Target 60 fps at 1440p on the RTX 4060 Laptop 8 GB.
+- Lock internal resolution and scene state for before/after comparisons.
+- Report native (locked internal resolution) and dynamically scaled performance separately, including average FPS, 1 percent lows, and frame times.
+- Do not optimize merely to pass automated tests. The rendered game must visibly improve.
+
+**Per-step loop:**
+
+1. Screenshot chase, cinema, driver, and drone at fixed spots (reuse `scripts/verify-browser.py` and `scripts/capture-look.py`).
+2. Open the images. List what looks fake versus the target references.
+3. Fix, screenshot again. Not clearly better means redo.
+4. Show before/after images plus FPS, commit, and stop for user approval.
+
+**Steps, in order:**
+
+1. DOF off in driving cameras (subtle in Cinema only). Smaller HUD. Baseline cleanup.
+2. HDRI sky lighting (`HDRLoader`) replacing the 8-bit env map. Match sun direction, tune exposure, try AgX.
+3. Car: licensed supercar GLB replacing the procedural mesh. Keep wheel spin/steer. Clearcoat paint, real glass.
+4. Road and terrain: 2K PBR textures (KTX2), triplanar, blend by slope/height. Road cracks, tyre marks, wet patches.
+5. Grass, trees, rocks: scanned CC0 models, LODs, instancing, dense near the road.
+6. Water: planar reflection (TSL reflector), ripple normals, soft shoreline. No milky white.
+7. Mountains: more detail, rock/snow textures, blue haze.
+8. Post, one at a time: `TRAANode`, `GTAONode`, `SSRNode` (road), `BloomNode`, light motion blur.
+
+**Workstream ownership for Step 1 (2026-12-30):**
+
+| Workstream | Owned files | Branch |
+|---|---|---|
+| Rendering | `src/core/quality.ts`, `src/render/passes.ts`, `src/main.ts`, `tests/shadow-dof.test.mjs` | `step1/dof-render` |
+| UI | `index.html`, `src/ui/hud.ts` | `step1/hud-ui` |
+| QA and performance | `scripts/verify-browser.py`, new `scripts/capture-look.py`, `scripts/benchmark-look.py` | `step1/qa-harness` |
+| Graphics research | read-only report | none |
+| Lead architect | `WORKORDER.md`, `README.md`, `ASSETS.md`, `screenshots/`, integration, final commit | `slice/m0-m2` |
+
+**Step 1 fixed comparison state:** cameras Chase (`s=545, v=24, cruise`), Cinema (`s=620`), Driver (`s=660`), Drone (`s=430`). Paused simulation, hidden pause overlay, `setQuality('high')` reset, internal scale locked to 1.0 at 1600x900 and 2560x1440. Baseline images live outside the repo under `/home/zen/toDelete/vespera-step1/`.
+
+**Step 1 result (2026-12-30):** completed baseline cleanup, awaiting user approval before Step 2. Depth of field is disabled in all cameras after user feedback ("why is it so blurry remove that asap"), so the pipeline always uses the sharp no-DOF path. Compact HUD reduces panel area from 24.04% to 9.18% at 1280x720, 15.38% to 5.87% at 1600x900, and 6.01% to 2.29% at 2560x1440. Added `scripts/capture-look.py` and `scripts/benchmark-look.py`, updated DOF checks and tests. All unit tests and all browser checks pass.

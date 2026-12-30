@@ -213,8 +213,8 @@ async function boot(): Promise<void> {
   const input = new Input();
   const driveInput = createEmptyInput();
   const passes = new RenderPasses(bundle.renderer, scene, camera, sky);
-  const dofForQuality = (tier: QualityTier): number | boolean => (tier === 'low' ? false : tier === 'medium' ? 0.65 : 1);
-  passes.setDepthOfField(dofForQuality(quality.tier));
+  // Depth of field stays off in every camera; use the sharp no-DOF pipeline output.
+  passes.setDepthOfField(0);
 
   const camPos = new Vector3();
   const camLook = new Vector3();
@@ -288,7 +288,6 @@ async function boot(): Promise<void> {
     sky.setShadowMapSize(quality.shadowMapSize);
     shadowMapSize = sky.sun.shadow.mapSize.x;
     scatter.applyBudget(quality.tier);
-    passes.setDepthOfField(dofForQuality(quality.tier));
     applyRenderSize(true);
     hud.setQualityState(quality.tier, quality.label, dynamicScale);
     return true;
@@ -620,6 +619,7 @@ async function boot(): Promise<void> {
       cameraAspect: camera.aspect,
       quality: quality.tier,
       qualityLabel: quality.label,
+      depthOfFieldStrength: passes.depthOfFieldScale,
       dynamicScale,
       pixelRatio: appliedPixelRatio,
       effectivePixelRatio: appliedPixelRatio,
@@ -652,6 +652,7 @@ async function boot(): Promise<void> {
       fractureObstacles: fracture.obstacleCount,
       fractureShards: fracture.shardCount,
       depthOfField: passes.depthOfFieldEnabled ? 1 : 0,
+      depthOfFieldStrength: passes.depthOfFieldScale,
       scenePassMs: passes.timings.scenePassMs,
     }),
   };
