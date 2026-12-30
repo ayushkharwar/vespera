@@ -1,6 +1,7 @@
 // WebGPU renderer setup: adapter pre-flight, reversed depth, tone mapping, shadow map.
 import { ACESFilmicToneMapping, PCFShadowMap, WebGPURenderer } from 'three/webgpu';
 import { effectivePixelRatio, type QualityBudget } from '../core/quality';
+import type { AdapterPreference } from './adapter';
 
 /** User-facing boot failure with a readable title and technical detail. */
 export class BootError extends Error {
@@ -37,8 +38,11 @@ function gpuOf(): GpuLike | undefined {
   return (navigator as unknown as { gpu?: GpuLike }).gpu;
 }
 
-async function acquireGpu(): Promise<{ adapter: AdapterLike; device: DeviceLike; adapterInfo: string }> {
+async function acquireGpu(
+  preference: AdapterPreference = 'high-performance',
+): Promise<{ adapter: AdapterLike; device: DeviceLike; adapterInfo: string }> {
   const gpu = gpuOf();
+  const preferenceLog = `preference=${preference}`;
   if (!gpu) {
     throw new BootError(
       'WebGPU is not available in this browser',
@@ -47,24 +51,24 @@ async function acquireGpu(): Promise<{ adapter: AdapterLike; device: DeviceLike;
   }
   let adapter: AdapterLike | null = null;
   let firstError = '';
-  try {
-    adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
-  } catch (err) {
-    firstError = err instanceof Error ? err.message : String(err);
-  }
-  if (!adapter) {
+  const attempts: Array<{ powerPreference?: AdapterPreference }> = [
+    { powerPreference: preference },
+    {},
+  ];
+  for (const options of attempts) {
     try {
-      adapter = await gpu.requestAdapter();
+      adapter = await gpu.requestAdapter(options);
     } catch (err) {
       if (!firstError) firstError = err instanceof Error ? err.message : String(err);
     }
+    if (adapter) break;
   }
   if (!adapter) {
     throw new BootError(
       'No WebGPU adapter is available on this machine',
       firstError
-        ? `requestAdapter() failed: ${firstError}`
-        : 'requestAdapter() returned null. The GPU may be blocklisted, disabled, or the browser was started without WebGPU flags.',
+        ? `requestAdapter(${preferenceLog}) failed: ${firstError}`
+        : `requestAdapter(${preferenceLog}) returned null. The GPU may be blocklisted, disabled, or the browser was started without WebGPU flags.`,
     );
   }
   const info = adapter.info ?? {};
@@ -81,27 +85,6 @@ async function acquireGpu(): Promise<{ adapter: AdapterLike; device: DeviceLike;
   return { adapter, device, adapterInfo: parts.length > 0 ? parts.join(' · ') : 'WebGPU adapter' };
 }
 
-/** Checks navigator.gpu and a real adapter; returns a readable adapter description. */
-export async function checkWebGPUAdapter(): Promise<string> {
-  const gpu = gpuOf();
-  if (!gpu) {
-    throw new BootError(
-      'WebGPU is not available in this browser',
-      'navigator.gpu is undefined. This slice needs WebGPU. Use a recent Chromium or Chrome build with WebGPU enabled.',
-    );
-  }
-  const adapter = (await gpu.requestAdapter({ powerPreference: 'high-performance' })) ?? (await gpu.requestAdapter());
-  if (!adapter) {
-    throw new BootError(
-      'No WebGPU adapter is available on this machine',
-      'requestAdapter() returned null. The GPU may be blocklisted, disabled, or the browser was started without WebGPU flags.',
-    );
-  }
-  const info = adapter.info ?? {};
-  const parts = [info.vendor, info.architecture, info.description || info.device].filter((v): v is string => Boolean(v));
-  return parts.length > 0 ? parts.join(' · ') : 'WebGPU adapter';
-}
-
 /** Base tone mapping exposure shared by live frames and film capture. */
 export const BASE_EXPOSURE = 1.02;
 
@@ -112,8 +95,12 @@ export interface RendererBundle {
   adapterInfo: string;
 }
 
-export async function createRenderer(canvas: HTMLCanvasElement, quality: QualityBudget): Promise<RendererBundle> {
-  const { device, adapterInfo } = await acquireGpu();
+export async function createRenderer(
+  canvas: HTMLCanvasElement,
+  quality: QualityBudget,
+  adapterPreference: AdapterPreference = 'high-performance',
+): Promise<RendererBundle> {
+  const { device, adapterInfo } = await acquireGpu(adapterPreference);
   const context = canvas.getContext('webgpu');
   if (!context) {
     throw new BootError('WebGPU canvas context unavailable', 'The browser could not create a WebGPU canvas context.');

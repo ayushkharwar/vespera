@@ -12,8 +12,6 @@ export interface HudState {
   rpm: number;
   redline: number;
   cruise: boolean;
-  handsFree: number;
-  cruiseReengage: number;
   camera: string;
   quality: string;
   qualityTier: string;
@@ -154,15 +152,7 @@ export class Hud {
       this.lastGear = gearText;
       this.gear.textContent = gearText;
     }
-    let modeText: string;
-    if (s.cruise) {
-      modeText = 'Scenic Cruise';
-    } else if (s.handsFree > 0.02) {
-      const remain = Math.max(0, s.cruiseReengage - s.handsFree);
-      modeText = `Manual · auto in ${remain.toFixed(1)}s`;
-    } else {
-      modeText = 'Manual';
-    }
+    const modeText = s.cruise ? 'Scenic Cruise' : 'Manual';
     if (modeText !== this.lastMode) {
       this.lastMode = modeText;
       this.mode.textContent = modeText;

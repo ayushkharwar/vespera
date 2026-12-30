@@ -20,7 +20,7 @@ import {
 } from '../src/render/materials.ts';
 import { TARN, WATER_LEVEL } from '../src/route/slice.ts';
 import { buildRoad } from '../src/world/road.ts';
-import { buildScatter } from '../src/world/scatter.ts';
+import { SCATTER_BUDGETS, buildScatter } from '../src/world/scatter.ts';
 import { buildSky } from '../src/world/sky.ts';
 import { buildTerrain } from '../src/world/terrain.ts';
 import { buildWater } from '../src/world/water.ts';
@@ -78,8 +78,8 @@ test('terrain, rock, tussock and pine materials keep counts and expose TSL detai
   assert.equal(terrainMat.name, 'terrain');
   assert.ok(terrainMat.colorNode && terrainMat.roughnessNode, 'terrain detail and roughness nodes');
   const terrain = buildTerrain(terrainMat);
-  assert.equal(terrain.vertexCount, 22464, 'terrain vertex budget unchanged');
-  assert.equal(terrain.triangleCount, 44352, 'terrain triangle budget unchanged');
+  assert.equal(terrain.vertexCount, 41088, 'terrain vertex budget');
+  assert.equal(terrain.triangleCount, 81408, 'terrain triangle budget');
 
   const rock = createRockMaterial();
   assert.ok(rock instanceof MeshStandardNodeMaterial);
@@ -106,9 +106,11 @@ test('terrain, rock, tussock and pine materials keep counts and expose TSL detai
     pineTrunk: pines.trunk,
     pineFoliage: pines.foliage,
   });
-  assert.equal(scatter.rocks, 442, 'rock scatter count unchanged');
-  assert.equal(scatter.tussocks, 1150, 'tussock scatter count unchanged');
-  assert.equal(scatter.pines, 58, 'pine scatter count unchanged');
+  assert.equal(scatter.rocks, 640, 'rock scatter count');
+  assert.equal(scatter.tussocks, 4200, 'tussock scatter count');
+  assert.equal(scatter.pines, 190, 'pine scatter count');
+  assert.equal(scatter.shrubs, 360, 'shrub scatter count');
+  assert.equal(scatter.ferns, 430, 'fern scatter count');
 });
 
 test('water material has an animated normal node, sky reflection and shoreline foam contract', () => {
@@ -127,11 +129,13 @@ test('water material has an animated normal node, sky reflection and shoreline f
   assert.equal(mesh.position.y, WATER_LEVEL);
   assert.equal(mesh.position.z, TARN.z);
   const geo = mesh.geometry;
-  assert.equal(geo.getAttribute('position').count, 4, 'water plane stays flat and unsubdivided');
-  assert.equal(geo.index.count, 6, 'water plane stays a single quad');
+  assert.equal(geo.getAttribute('position').count, 25921, 'water plane is tessellated for Gerstner displacement');
+  assert.equal(geo.index.count, 153600, 'water plane has 160x160 quads');
+  assert.equal(mesh.userData.waveDisplacement, true, 'water exposes Gerstner displacement metadata');
+  assert.equal(mesh.userData.waterSegments, 160);
 });
 
-test('sky material adds the cloud deck while keeping the dome and single sun cascade', () => {
+test('sky material adds atmospheric scattering while keeping the dome and cascaded sun shadows', () => {
   const skyMat = createSkyMaterial({ x: -0.42, y: 0.62, z: 0.66 });
   assert.ok(skyMat instanceof MeshBasicNodeMaterial);
   assert.equal(skyMat.name, 'sky');
@@ -142,9 +146,110 @@ test('sky material adds the cloud deck while keeping the dome and single sun cas
 
   const scene = new Scene();
   const sys = buildSky(scene, { shadowMapSize: 2048 });
-  assert.equal(sys.sun.shadow.mapSize.x, 2048, 'single 2048 sun cascade preserved');
-  assert.equal(sys.sun.shadow.mapSize.y, 2048, 'single 2048 sun cascade preserved');
-  assert.ok(sys.sun.castShadow, 'sun casts the single shadow cascade');
+  assert.equal(sys.sun.shadow.mapSize.x, 2048, 'sun shadow map size preserved');
+  assert.equal(sys.sun.shadow.mapSize.y, 2048, 'sun shadow map size preserved');
+  assert.ok(sys.sun.castShadow, 'sun casts the shadow cascades');
+  assert.equal(sys.cascadeCount, 4, 'four cascaded sun shadows');
+  assert.equal(sys.cascades.length, 4);
   assert.ok(sys.fog.density > 0.0005 && sys.fog.density < 0.0011, `fog density tuned (${sys.fog.density})`);
   assert.ok(sys.fog.color.r > sys.fog.color.b, 'fog matches the warm horizon haze');
+});
+
+test('sky shadow cascade resizes at runtime and rejects invalid sizes', () => {
+  const scene = new Scene();
+  const sys = buildSky(scene, { shadowMapSize: 2048 });
+  assert.equal(sys.setShadowMapSize(1024), true, '2048 to 1024 resize applied');
+  assert.equal(sys.sun.shadow.mapSize.x, 1024, 'shadow map x resized');
+  assert.equal(sys.sun.shadow.mapSize.y, 1024, 'shadow map y resized');
+  assert.equal(sys.setShadowMapSize(1024), false, 'unchanged size returns false');
+  for (const bad of [0, -256, 1024.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assert.equal(sys.setShadowMapSize(bad), false, `invalid size ${bad} rejected`);
+  }
+  assert.equal(sys.sun.shadow.mapSize.x, 1024, 'rejected sizes leave mapSize untouched');
+  assert.equal(sys.sun.shadow.mapSize.y, 1024, 'rejected sizes leave mapSize untouched');
+  assert.ok(sys.sun.castShadow, 'cascaded sun shadow contract preserved');
+});
+
+test('scatter draw budgets reduce visible instances and restore high tier', () => {
+  const rock = createRockMaterial();
+  const tussock = createTussockMaterial();
+  const pines = createPineMaterials();
+  const scatter = buildScatter({
+    rock,
+    tussock,
+    pineTrunk: pines.trunk,
+    pineFoliage: pines.foliage,
+  });
+  assert.equal(scatter.rocks, 640);
+  assert.equal(scatter.tussocks, 4200);
+  assert.equal(scatter.pines, 190);
+  assert.deepEqual(SCATTER_BUDGETS, { high: 1, medium: 0.65, low: 0.4 });
+
+  const rocks = scatter.group.getObjectByName('Rocks');
+  const tussocks = scatter.group.getObjectByName('Tussock');
+  const trunks = scatter.group.getObjectByName('PineTrunks');
+  const low = scatter.group.getObjectByName('PineFoliageLow');
+  const mid = scatter.group.getObjectByName('PineFoliageMid');
+  const high = scatter.group.getObjectByName('PineFoliageHigh');
+  const top = scatter.group.getObjectByName('PineFoliageTop');
+  const shrubs = scatter.group.getObjectByName('Shrubs');
+  const ferns = scatter.group.getObjectByName('Ferns');
+  assert.ok(rocks && tussocks && trunks && low && mid && high && top && shrubs && ferns, 'all instanced scatter meshes exist');
+  const expect = (tier) => {
+    const f = SCATTER_BUDGETS[tier];
+    const count = (placed) => Math.max(1, Math.min(placed, Math.floor(placed * f)));
+    return { rocks: count(640), tussocks: count(4200), pines: count(190), shrubs: count(360), ferns: count(430) };
+  };
+
+  assert.equal(scatter.applyBudget('medium'), true);
+  const medium = expect('medium');
+  assert.equal(medium.rocks, 416);
+  assert.equal(medium.tussocks, 2730);
+  assert.equal(medium.pines, 123);
+  assert.equal(medium.shrubs, 234);
+  assert.equal(medium.ferns, 279);
+  assert.equal(rocks.count, medium.rocks, 'medium rocks count');
+  assert.equal(tussocks.count, medium.tussocks, 'medium tussocks count');
+  assert.equal(trunks.count, medium.pines, 'medium pine trunks count');
+  assert.equal(low.count, medium.pines, 'medium pine foliage low count');
+  assert.equal(mid.count, medium.pines, 'medium pine foliage mid count');
+  assert.equal(high.count, medium.pines, 'medium pine foliage high count');
+  assert.equal(top.count, medium.pines, 'medium pine foliage top count');
+  assert.equal(shrubs.count, medium.shrubs, 'medium shrubs count');
+  assert.equal(ferns.count, medium.ferns, 'medium ferns count');
+  assert.deepEqual(scatter.budget, { rocks: medium.rocks, tussocks: medium.tussocks, pines: medium.pines, shrubs: medium.shrubs, ferns: medium.ferns }, 'budget getter matches medium active counts');
+  assert.equal(scatter.rocks, 640, 'full rock count preserved');
+  assert.equal(scatter.tussocks, 4200, 'full tussock count preserved');
+  assert.equal(scatter.pines, 190, 'full pine count preserved');
+
+  assert.equal(scatter.applyBudget('low'), true);
+  const lowTier = expect('low');
+  assert.equal(rocks.count, lowTier.rocks, 'low rocks count');
+  assert.equal(tussocks.count, lowTier.tussocks, 'low tussocks count');
+  assert.equal(trunks.count, lowTier.pines, 'low pine trunks count');
+  assert.equal(low.count, lowTier.pines, 'low pine foliage low count');
+  assert.equal(mid.count, lowTier.pines, 'low pine foliage mid count');
+  assert.equal(high.count, lowTier.pines, 'low pine foliage high count');
+  assert.equal(top.count, lowTier.pines, 'low pine foliage top count');
+  assert.equal(shrubs.count, lowTier.shrubs, 'low shrubs count');
+  assert.equal(ferns.count, lowTier.ferns, 'low ferns count');
+  assert.deepEqual(scatter.budget, { rocks: lowTier.rocks, tussocks: lowTier.tussocks, pines: lowTier.pines, shrubs: lowTier.shrubs, ferns: lowTier.ferns }, 'budget getter matches low active counts');
+  assert.ok(rocks.count < medium.rocks && tussocks.count < medium.tussocks && trunks.count < medium.pines);
+
+  assert.equal(scatter.applyBudget('high'), true);
+  assert.equal(rocks.count, 640, 'high restores rocks');
+  assert.equal(tussocks.count, 4200, 'high restores tussocks');
+  assert.equal(trunks.count, 190, 'high restores pine trunks');
+  assert.equal(low.count, 190, 'high restores pine foliage low');
+  assert.equal(mid.count, 190, 'high restores pine foliage mid');
+  assert.equal(high.count, 190, 'high restores pine foliage high');
+  assert.equal(top.count, 190, 'high restores pine foliage top');
+  assert.equal(shrubs.count, 360, 'high restores shrubs');
+  assert.equal(ferns.count, 430, 'high restores ferns');
+  assert.deepEqual(scatter.budget, { rocks: 640, tussocks: 4200, pines: 190, shrubs: 360, ferns: 430 }, 'budget getter matches high');
+
+  assert.equal(scatter.applyBudget('unknown'), true, 'unknown tier falls back to high');
+  assert.equal(rocks.count, 640, 'unknown tier uses high rocks budget');
+  assert.equal(tussocks.count, 4200, 'unknown tier uses high tussocks budget');
+  assert.equal(trunks.count, 190, 'unknown tier uses high pine budget');
 });

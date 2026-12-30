@@ -117,7 +117,7 @@ vespera/
     ui/
       hud.ts             speed, gear, camera, pause, quality
     capture/
-      film.ts            multi-exposure PNG capture stub
+      film.ts            multi-exposure PNG capture
   tests/
     vehicle.test.mjs
     route.test.mjs
@@ -132,7 +132,7 @@ Keep the first slice compact. Avoid adding systems that are not needed for accep
 Fixed step: `dt = 1/240 s`.
 Maximum speed for slice: `61.1 m/s` (220 km/h), configurable up to 102.8 m/s (370 km/h) on the full route.
 Scenic Cruise speed: `24.0 m/s` (86 km/h).
-Scenic Cruise re-engage delay: `2.5 s`.
+Scenic Cruise default: manual mode, stationary until driver input or T toggles it on. No automatic re-engagement.
 
 | Parameter | Huayra Roadster arcade model |
 |---|---:|
@@ -156,7 +156,7 @@ Model:
 - Yaw and road pitch follow `route.stationPose(s)`.
 - Body heave, bank, dive as small spring-damper states.
 - Wheel spin `speed / rollingRadius`, front wheel steer from steering input.
-- Scenic Cruise follows lane target and speed, hands-free timer re-engages it.
+- Scenic Cruise follows lane target and speed while toggled with T; driver input switches to manual and stays manual until T is toggled again.
 - Automatic sequential shifting in cruise. Manual mode: W/S throttle and brake, A/D steer, Q/E shift, 1-7 gears, 0 neutral, X clutch.
 - No physics engine dependency in the slice.
 - Turbo character: a short torque rise after throttle input and a blow-off whoosh in audio later. Keep physics deterministic.
@@ -292,11 +292,13 @@ Browser check on this machine:
 python3 -c "from playwright.sync_api import sync_playwright as p; print('ok')"
 ```
 
-Use full Chromium at `/home/zen/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome` with:
+Use Brave Browser at `/opt/brave.com/brave/brave` (or set `VESPERA_CHROME`) with headed X11 (XWayland) and the verified flags:
 
 ```text
---no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --enable-gpu --use-angle=vulkan --enable-features=Vulkan
+--ozone-platform=x11 --use-angle=vulkan --enable-features=Vulkan,VulkanFromANGLE --enable-unsafe-webgpu
 ```
+
+Run the browser verification under `xvfb-run` (use `npm run verify:browser`) and keep the Chromium sandbox enabled.
 
 Never use `pkill -f` with a command that matches your own shell. Kill only your own server or browser process by PID.
 
@@ -308,4 +310,11 @@ Never use `pkill -f` with a command that matches your own shell. Kill only your 
 - Public source `handcraftedsoft/longway` studied for reference only.
 - p6 work order replaced by this file.
 - Vehicle changed by user to Pagani Huayra Roadster on 2026-12-29.
-- Next action: update slice builder agent to use the Huayra spec for M1.
+- M0 to M3 vertical slice implemented and committed on `slice/m0-m2`.
+- Runtime quality tiers resize the sun shadow map and apply scatter draw budgets.
+- Chromium/NVIDIA WebGPU canvas swapchain failure tracked as Chromium issue #546838024; verified workaround is headed X11 (XWayland) Chromium with the launcher script and isolated profile.
+- `npm run verify:browser` uses headed X11 under `xvfb-run` and verifies the NVIDIA adapter, pixels, GPU validation errors, and film capture.
+- Ordinary Wayland Chromium launches can still hit the upstream bug; `?adapter=low-power` remains a secondary Intel iGPU option.
+- Graphics pass: clearcoat paint, Fresnel reflections, procedural terrain, instanced foliage, Gerstner water, atmospheric scattering, volumetric smoke, 4 cascaded shadows, Voronoi fracture with rigid-body shards, and depth of field.
+- Driving: manual mode is the default with no automatic Scenic Cruise re-engagement; free-roam land driving with road/off-road traction, slope gravity, terrain pitch/roll, and shoreline blocking.
+- Next action: start M4 audio and settings.

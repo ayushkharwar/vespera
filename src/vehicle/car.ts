@@ -2,6 +2,15 @@
 import type { Route, StationPose } from '../route/route';
 import { ScenicCruise, type Pedals } from './cruise';
 import { GEAR_RATIOS, HUAYRA, maxSteerAngle } from './spec';
+import {
+  OFF_ROAD_BRAKE_SCALE,
+  OFF_ROAD_DRAG_SCALE,
+  OFF_ROAD_ROLLING_RESISTANCE,
+  OFF_ROAD_TRACTION_SCALE,
+  type DriveSurface,
+  sampleDriveSurface,
+  surfaceHeightAt,
+} from '../world/drive-surface';
 
 export interface DriveInput {
   throttle: boolean;
@@ -36,6 +45,12 @@ export interface VehicleSimOptions {
 
 const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
 
+function wrapAngle(a: number): number {
+  if (a > Math.PI) return a - Math.PI * 2;
+  if (a < -Math.PI) return a + Math.PI * 2;
+  return a;
+}
+
 function approach(current: number, target: number, maxDelta: number): number {
   const d = target - current;
   if (d > maxDelta) return current + maxDelta;
@@ -47,6 +62,17 @@ export class VehicleSim {
   readonly route: Route;
   readonly cruiseController = new ScenicCruise();
   readonly maxSpeed: number;
+
+  // World-space pose and surface state
+  x = 0;
+  z = 0;
+  /** World heading in radians; forward is (-sin(heading), -cos(heading)). */
+  heading = 0;
+  surfaceY = 0;
+  onRoad = true;
+  offRoad = false;
+  /** Terrain-following roll angle in radians. */
+  roll = 0;
 
   // Longitudinal state
   s = 0;
@@ -85,23 +111,34 @@ export class VehicleSim {
   wheelSpinRear = 0;
 
   // Mode
-  cruise = true;
-  handsFree = 0;
+  cruise = false;
   time = 0;
 
   private readonly pose: StationPose = {
     x: 0, y: 0, z: 0, yaw: 0, pitch: 0, altitude: 0, coast: 0, water: 0, snow: 0, forest: 0, rock: 0,
   };
   private readonly pedals: Pedals = { throttle: 0, brake: 0 };
+  private readonly surface: DriveSurface = { s: 0, d: 0, routeY: 0, height: 0, onRoad: true, drivable: true };
+  private readonly proposed: DriveSurface = { s: 0, d: 0, routeY: 0, height: 0, onRoad: true, drivable: true };
 
   constructor(route: Route, options: VehicleSimOptions = {}) {
     this.route = route;
     this.maxSpeed = options.maxSpeed ?? HUAYRA.maxSpeedSlice;
-    this.reset(options.initialS ?? 0, options.startCruise ?? true);
+    this.reset(options.initialS ?? 0, options.startCruise ?? false);
   }
 
-  reset(s = 0, startCruise = true): void {
+  reset(s = 0, startCruise = false): void {
     this.s = this.route.wrap(s);
+    const pose = this.route.stationPose(this.s, this.pose);
+    const rx = Math.cos(pose.yaw);
+    const rz = -Math.sin(pose.yaw);
+    this.x = pose.x + rx * this.cruiseController.laneTarget;
+    this.z = pose.z + rz * this.cruiseController.laneTarget;
+    this.heading = pose.yaw;
+    this.surfaceY = pose.y;
+    this.onRoad = true;
+    this.offRoad = false;
+    this.roll = 0;
     this.speed = 0;
     this.accel = 0;
     this.gear = 1;
@@ -116,7 +153,7 @@ export class VehicleSim {
     this.lateralOffset = this.cruiseController.laneTarget;
     this.yaw = 0;
     this.curvature = this.route.curvatureAt(this.s);
-    this.pitch = this.route.pitchAt(this.s);
+    this.pitch = pose.pitch;
     this.yawRateWorld = 0;
     this.sDot = 0;
     this.heave = 0;
@@ -128,7 +165,6 @@ export class VehicleSim {
     this.wheelSpinFront = 0;
     this.wheelSpinRear = 0;
     this.cruise = startCruise;
-    this.handsFree = 0;
     this.time = 0;
   }
 
@@ -151,17 +187,9 @@ export class VehicleSim {
     // 1. Mode and hands-free timer.
     if (input.cruiseToggle) {
       this.cruise = !this.cruise;
-      this.handsFree = 0;
       if (this.cruise && this.gear === 0) this.gear = 1;
     } else if (held) {
       this.cruise = false;
-      this.handsFree = 0;
-    } else if (!this.cruise) {
-      this.handsFree += dt;
-      if (this.handsFree >= H.cruiseReengage) {
-        this.cruise = true;
-        if (this.gear === 0) this.gear = 1;
-      }
     }
 
     // 2. Driver-requested shifts (manual or override).
@@ -234,49 +262,80 @@ export class VehicleSim {
       this.boost = clamp(this.boost - (dt * this.boost) / H.turboBlowoff, 0, 1);
     }
 
-    // 6. Longitudinal forces.
+    // 6. Longitudinal forces, with road grip and off-road traction/slope losses.
+    const offRoad = this.offRoad;
     let drive = 0;
     if (ratio > 0 && this.shiftTimer <= 0 && this.rpm < H.redline && this.throttle > 0.001) {
       const rev = clamp(this.rpm / H.redline, 0, 1);
       const torque = H.peakTorque * (0.55 + 0.45 * Math.sin(Math.PI * rev)) * this.throttle * (0.55 + 0.45 * this.boost);
-      drive = Math.min(H.maxTraction, (torque * ratio * H.finalDrive * H.efficiency) / H.rollingRadius) * this.clutch;
+      const tractionCap = H.maxTraction * (offRoad ? OFF_ROAD_TRACTION_SCALE : 1);
+      drive = Math.min(tractionCap, (torque * ratio * H.finalDrive * H.efficiency) / H.rollingRadius) * this.clutch;
     }
-    const drag = H.dragCoeff * this.speed * this.speed;
-    const rolling = H.rollingResistance * clamp(this.speed / 0.5, 0, 1);
+    const drag = H.dragCoeff * (offRoad ? OFF_ROAD_DRAG_SCALE : 1) * this.speed * this.speed;
+    const rolling = (offRoad ? OFF_ROAD_ROLLING_RESISTANCE : H.rollingResistance) * clamp(this.speed / 0.5, 0, 1);
     // Small off-throttle engine braking when in gear and clutch is engaged.
     const engineBrake = this.gear > 0 && this.clutch > 0.5 ? (1 - this.throttle) * ratio * 22 * this.clutch : 0;
-    let nextSpeed = this.speed + ((drive - drag - rolling - engineBrake) / H.dryWeight - this.brake * H.maxBrakeDecel) * dt;
+    const slopeAccel = offRoad ? -9.81 * Math.sin(this.pitch) : 0;
+    const brakeDecel = this.brake * H.maxBrakeDecel * (offRoad ? OFF_ROAD_BRAKE_SCALE : 1);
+    let nextSpeed = this.speed + ((drive - drag - rolling - engineBrake) / H.dryWeight - brakeDecel + slopeAccel) * dt;
     if (nextSpeed < 0) nextSpeed = 0;
     if (nextSpeed > this.maxSpeed) nextSpeed = this.maxSpeed;
     this.accel = (nextSpeed - this.speed) / dt;
     this.speed = nextSpeed;
 
-    // 7. Lateral / heading / station integration.
+    // 7. World-space heading and position integration with land/water constraints.
     const kappa = this.route.curvatureAt(this.s);
     const steerAngle = this.steering * maxSteer;
     const yawRateWorld = (this.speed / H.wheelbase) * Math.tan(steerAngle);
-    let yaw = this.yaw + (yawRateWorld - kappa * this.speed * Math.cos(this.yaw)) * dt;
-    let lat = this.lateralOffset - this.speed * Math.sin(this.yaw) * dt;
-    if (lat > H.lateralLimit) {
-      lat = H.lateralLimit;
-      if (yaw < 0) yaw = 0;
-    } else if (lat < -H.lateralLimit) {
-      lat = -H.lateralLimit;
-      if (yaw > 0) yaw = 0;
+    const heading = wrapAngle(this.heading + yawRateWorld * dt);
+    const fx = -Math.sin(heading);
+    const fz = -Math.cos(heading);
+    const nx = this.x + fx * this.speed * dt;
+    const nz = this.z + fz * this.speed * dt;
+    const proposed = sampleDriveSurface(nx, nz, this.proposed);
+    if (proposed.drivable) {
+      this.x = nx;
+      this.z = nz;
+    } else {
+      // Shoreline or outer terrain boundary: do not enter the water, bleed speed.
+      this.speed = Math.max(0, this.speed - H.maxBrakeDecel * 2.5 * dt);
     }
-    yaw = clamp(yaw, -0.7, 0.7);
-    this.yaw = yaw;
-    this.lateralOffset = lat;
-    this.curvature = kappa;
+
+    const surf = sampleDriveSurface(this.x, this.z, this.surface);
+    this.onRoad = surf.onRoad;
+    this.offRoad = !surf.onRoad;
+    this.surfaceY = surf.height;
+    this.s = surf.s;
+    const pose = this.route.stationPose(this.s, this.pose);
+    const dx = this.x - pose.x;
+    const dz = this.z - pose.z;
+    const rx = Math.cos(pose.yaw);
+    const rz = -Math.sin(pose.yaw);
+    this.lateralOffset = dx * rx + dz * rz;
+    this.heading = heading;
+    this.yaw = wrapAngle(heading - pose.yaw);
+    this.curvature = this.route.curvatureAt(this.s);
     this.steerAngle = steerAngle;
     this.yawRateWorld = yawRateWorld;
-    this.sDot = this.speed * Math.cos(yaw);
-    this.s = this.route.wrap(this.s + this.sDot * dt);
+    this.sDot = this.speed * Math.cos(this.yaw);
     this.time += dt;
 
-    // 8. Body spring-dampers.
-    const pose = this.route.stationPose(this.s, this.pose);
-    this.pitch = pose.pitch;
+    // 8. Terrain-following pose and body spring-dampers.
+    if (surf.onRoad) {
+      this.pitch = pose.pitch;
+      this.roll = 0;
+    } else {
+      const fx2 = -Math.sin(heading);
+      const fz2 = -Math.cos(heading);
+      const rx2 = Math.cos(heading);
+      const rz2 = -Math.sin(heading);
+      const hF = surfaceHeightAt(this.x + fx2 * 2.5, this.z + fz2 * 2.5);
+      const hB = surfaceHeightAt(this.x - fx2 * 2.5, this.z - fz2 * 2.5);
+      const hR = surfaceHeightAt(this.x + rx2 * 0.85, this.z + rz2 * 0.85);
+      const hL = surfaceHeightAt(this.x - rx2 * 0.85, this.z - rz2 * 0.85);
+      this.pitch = clamp(Math.atan2(hF - hB, 5), -0.55, 0.55);
+      this.roll = clamp(Math.atan2(hR - hL, 1.7), -0.4, 0.4);
+    }
     const aLat = this.speed * yawRateWorld;
     const bankTarget = clamp(-aLat * 0.006, -0.085, 0.085);
     this.bankVel += (-H.bank.stiffness * (this.bank - bankTarget) - H.bank.damping * this.bankVel) * dt;
@@ -286,9 +345,19 @@ export class VehicleSim {
     this.diveVel += (-H.dive.stiffness * (this.dive - diveTarget) - H.dive.damping * this.diveVel) * dt;
     this.dive += this.diveVel * dt;
 
-    const pitchSecond =
-      (this.route.pitchAt(this.s + 4) - 2 * pose.pitch + this.route.pitchAt(this.s - 4)) / 16;
-    const heaveTarget = clamp(-pitchSecond * this.speed * this.speed * 1.2, -0.04, 0.04);
+    let heaveTarget: number;
+    if (surf.onRoad) {
+      const pitchSecond =
+        (this.route.pitchAt(this.s + 4) - 2 * pose.pitch + this.route.pitchAt(this.s - 4)) / 16;
+      heaveTarget = clamp(-pitchSecond * this.speed * this.speed * 1.2, -0.04, 0.04);
+    } else {
+      const fx3 = -Math.sin(heading);
+      const fz3 = -Math.cos(heading);
+      const hF4 = surfaceHeightAt(this.x + fx3 * 4, this.z + fz3 * 4);
+      const hB4 = surfaceHeightAt(this.x - fx3 * 4, this.z - fz3 * 4);
+      const second = (hF4 - 2 * surf.height + hB4) / 16;
+      heaveTarget = clamp(-second * this.speed * this.speed * 1.2, -0.06, 0.06);
+    }
     this.heaveVel += (-H.heave.stiffness * (this.heave - heaveTarget) - H.heave.damping * this.heaveVel) * dt;
     this.heave += this.heaveVel * dt;
 
@@ -298,17 +367,15 @@ export class VehicleSim {
     this.wheelSpinRear += dSpin;
   }
 
-  /** World pose of the car on the road (centreline + lateral offset). */
+  /** World pose of the car on the road or off-road terrain. */
   worldPose(out: StationPose, poseScratch?: StationPose): StationPose {
     const pose = this.route.stationPose(this.s, poseScratch);
-    const rx = Math.cos(pose.yaw);
-    const rz = -Math.sin(pose.yaw);
-    out.x = pose.x + rx * this.lateralOffset;
-    out.z = pose.z + rz * this.lateralOffset;
-    out.y = pose.y;
-    out.yaw = pose.yaw + this.yaw;
-    out.pitch = pose.pitch;
-    out.altitude = pose.altitude;
+    out.x = this.x;
+    out.z = this.z;
+    out.y = this.surfaceY;
+    out.yaw = this.heading;
+    out.pitch = this.pitch;
+    out.altitude = this.surfaceY;
     out.coast = pose.coast;
     out.water = pose.water;
     out.snow = pose.snow;

@@ -102,7 +102,7 @@ export const sliceRoute = Route.fromPolyline(centreline.points, SLICE_LENGTH, ap
   centreline.westIdx,
 ]);
 
-/** Causeway deck spans roughly s = 500 .. 850 m (measured on the finished route). */
+/** Causeway deck spans s = 499 .. 827 m (measured on the finished route). */
 export const CAUSEWAY_START = Math.round(sliceRoute.anchorS[0]);
 export const CAUSEWAY_END = Math.round(sliceRoute.anchorS[1]);
 

@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/route.test.mjs tests/vehicle.test.mjs tests/world.test.mjs tests/quality.test.mjs tests/film.test.mjs"
+    "test": "node --import tsx --test tests/route.test.mjs tests/vehicle.test.mjs tests/world.test.mjs tests/quality.test.mjs tests/film.test.mjs tests/renderer.test.mjs tests/material-lookdev.test.mjs tests/shadow-dof.test.mjs tests/smoke.test.mjs tests/fracture.test.mjs",
+    "verify:browser": "xvfb-run -a -s '-screen 0 1920x1080x24' python3 scripts/verify-browser.py",
+    "verify": "npm run build && npm test && npm run verify:browser"
   },
   "dependencies": {
     "three": "0.188.0"

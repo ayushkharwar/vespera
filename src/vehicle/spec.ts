@@ -28,7 +28,6 @@ export const HUAYRA = {
   maxSpeedSlice: 61.1, // 220 km/h
   maxSpeedFull: 102.8, // 370 km/h
   cruiseSpeed: 24.0, // 86 km/h
-  cruiseReengage: 2.5, // s
   cruiseUpshiftRpm: 5000,
   cruiseDownshiftRpm: 2000,
 

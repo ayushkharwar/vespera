@@ -39,8 +39,8 @@ export interface FilmCaptureHost {
   renderer: WebGPURenderer;
   /** Exposure in EV used by the live frame. */
   baseExposure: number;
-  /** Renders the current frame through the final post pipeline into `target`. */
-  renderToTarget: (target: RenderTarget) => void;
+  /** Renders the current frame through the final post pipeline into `target` at the requested size. */
+  renderToTarget: (target: RenderTarget, width: number, height: number) => void;
   /** Prefix for downloaded file names. */
   filePrefix?: string;
 }
@@ -84,6 +84,13 @@ export function resolveCaptureSize(
     width: pick(width, bufferWidth),
     height: pick(height, bufferHeight),
   };
+}
+
+/** Aspect ratio for a capture target, falling back to square for invalid dimensions. */
+export function captureAspect(width: number, height: number): number {
+  const w = Number.isFinite(width) && width > 0 ? width : 1;
+  const h = Number.isFinite(height) && height > 0 ? height : 1;
+  return w / h;
 }
 
 /** Safe file name fragment for an exposure stop, e.g. -1 becomes "m1", +2 becomes "p2". */
@@ -146,7 +153,7 @@ export class FilmCapture {
       for (const stop of stops) {
         const multiplier = exposureMultiplier(stop);
         renderer.toneMappingExposure = baseExposure * multiplier;
-        host.renderToTarget(target);
+        host.renderToTarget(target, width, height);
         const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height);
         // WebGPU readback rows are already top-to-bottom, which matches ImageData and PNG.
         const rgba = new Uint8ClampedArray(width * height * 4);

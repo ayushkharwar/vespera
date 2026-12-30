@@ -21,6 +21,8 @@ import { buildRoad } from './world/road';
 import { buildWater } from './world/water';
 import { buildScatter } from './world/scatter';
 import { buildSky } from './world/sky';
+import { buildVolumetricSmoke } from './world/smoke';
+import { buildVoronoiFractureSystem } from './world/fracture';
 import { BASE_EXPOSURE, BootError, createRenderer, type RendererBundle } from './render/renderer';
 import { RenderPasses } from './render/passes';
 import {
@@ -37,11 +39,13 @@ import {
 import { createHud } from './ui/hud';
 import {
   FilmCapture,
+  captureAspect,
   type FilmCaptureHost,
   type FilmCaptureOptions,
   type FilmCaptureResult,
 } from './capture/film';
 import { createEnvironmentTexture } from './render/environment';
+import { detectAdapterPreference } from './render/adapter';
 
 export enum CameraPreset {
   Cinema = 'Cinema',
@@ -72,6 +76,7 @@ export interface VesperaDebug {
   qualityState: () => QualityState;
   getQuality: () => QualityState;
   adapterInfo: string;
+  adapterPreference: string;
   backend: string;
   sliceLength: number;
   cameraPreset: () => string;
@@ -125,7 +130,8 @@ function describeUnknown(err: unknown): string {
 
 async function boot(): Promise<void> {
   let quality = QUALITY_BUDGETS[detectQualityTier(window.location.search)];
-  // The single sun shadow cascade is allocated once at boot; runtime tier changes leave it fixed.
+  const adapterPreference = detectAdapterPreference(window.location.search);
+  // The single sun shadow cascade starts at the boot tier and resizes on runtime tier changes.
   const bootShadowMapSize = quality.shadowMapSize;
 
   hud.setProgress('Checking WebGPU adapter', 0.06);
@@ -136,7 +142,7 @@ async function boot(): Promise<void> {
 
   let bundle: RendererBundle;
   try {
-    bundle = await createRenderer(canvas, quality);
+    bundle = await createRenderer(canvas, quality, adapterPreference);
   } catch (err) {
     if (err instanceof BootError) {
       hud.showError(err.title, 'Vespera could not initialize WebGPU on this browser.', err.detail);
@@ -183,7 +189,12 @@ async function boot(): Promise<void> {
     pineTrunk: pineMats.trunk,
     pineFoliage: pineMats.foliage,
   });
+  scatter.applyBudget(quality.tier);
   scene.add(scatter.group);
+  const fracture = buildVoronoiFractureSystem();
+  scene.add(fracture.group);
+  const smoke = buildVolumetricSmoke();
+  scene.add(smoke.group);
   hud.setProgress(`Scattering ${scatter.rocks} rocks, ${scatter.tussocks} tussock, ${scatter.pines} pines`, 0.7);
   await nextFrame();
 
@@ -196,18 +207,21 @@ async function boot(): Promise<void> {
   // ---------------------------------------------------------------- sim + camera
   const sim = new VehicleSim(sliceRoute, {
     maxSpeed: HUAYRA.maxSpeedSlice,
-    startCruise: true,
+    startCruise: false,
     initialS: START_STATION,
   });
   const input = new Input();
   const driveInput = createEmptyInput();
   const passes = new RenderPasses(bundle.renderer, scene, camera, sky);
+  const dofForQuality = (tier: QualityTier): number | boolean => (tier === 'low' ? false : tier === 'medium' ? 0.65 : 1);
+  passes.setDepthOfField(dofForQuality(quality.tier));
 
   const camPos = new Vector3();
   const camLook = new Vector3();
   const desiredPos = new Vector3();
   const desiredLook = new Vector3();
   const focus = new Vector3();
+  const carWorldPos = new Vector3();
   const carPose: StationPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, altitude: 0, coast: 0, water: 0, snow: 0, forest: 0, rock: 0 };
   const poseScratch: StationPose = { ...carPose };
   let cameraPreset = CameraPreset.Chase;
@@ -221,6 +235,7 @@ async function boot(): Promise<void> {
   });
   let dynamicScale = dynamicResolution.scale;
   let appliedPixelRatio = 0;
+  let shadowMapSize: number = bootShadowMapSize;
 
   function currentPixelRatio(): number {
     return effectivePixelRatio(quality, window.devicePixelRatio || 1, dynamicScale);
@@ -252,9 +267,9 @@ async function boot(): Promise<void> {
       minScale: quality.minScale,
       maxScale: quality.maxScale,
       targetFrameMs: quality.targetFrameMs,
-      shadowMapSize: bootShadowMapSize,
+      shadowMapSize,
       bootShadowMapSize,
-      shadowMapFixed: true,
+      shadowMapFixed: false,
     };
   }
 
@@ -270,6 +285,10 @@ async function boot(): Promise<void> {
       dynamicScale = dynamicResolution.scale;
       frameEmaMs = 16.7;
     }
+    sky.setShadowMapSize(quality.shadowMapSize);
+    shadowMapSize = sky.sun.shadow.mapSize.x;
+    scatter.applyBudget(quality.tier);
+    passes.setDepthOfField(dofForQuality(quality.tier));
     applyRenderSize(true);
     hud.setQualityState(quality.tier, quality.label, dynamicScale);
     return true;
@@ -285,14 +304,15 @@ async function boot(): Promise<void> {
     const roadY = carPose.y + 0.022;
     model.root.position.set(carPose.x, roadY, carPose.z);
     model.root.rotation.order = 'YXZ';
-    model.root.rotation.set(carPose.pitch, carPose.yaw, 0);
-    // Body-only spring states: wheels stay planted on the road surface.
+    model.root.rotation.set(carPose.pitch, carPose.yaw, sim.roll);
+    // Body-only spring states: wheels stay planted on the surface.
     model.body.position.y = sim.heave;
     model.body.rotation.set(sim.dive, 0, sim.bank);
     model.interior.position.y = sim.heave;
     model.interior.rotation.set(sim.dive, 0, sim.bank);
     applyWheelRig(model.wheels, sim.steerAngle, sim.wheelSpinFront, sim.wheelSpinRear);
     focus.set(carPose.x, roadY + 0.8, carPose.z);
+    carWorldPos.set(carPose.x, roadY + 0.55, carPose.z);
   }
 
   function setCameraPreset(name: string): boolean {
@@ -395,9 +415,15 @@ async function boot(): Promise<void> {
     }
   }
 
-  function renderFrame(frameDt: number): void {
+  function renderFrame(frameDt: number, effectsDt = frameDt): void {
     updateCarTransform();
+    const impact = fracture.update(effectsDt, carWorldPos, sim.speed);
+    if (impact.impacts > 0) {
+      sim.speed *= impact.speedFactor;
+      smoke.burst(carWorldPos, 1.2);
+    }
     updateCamera(frameDt);
+    smoke.update(effectsDt, camera, focus);
     passes.render(focus);
   }
 
@@ -420,7 +446,8 @@ async function boot(): Promise<void> {
       if (input.takeCameraCycle()) cycleCamera();
       if (input.takeQualityCycle()) setQuality(nextQualityTier(quality.tier));
       if (input.takeReset()) {
-        sim.reset(START_STATION, true);
+        sim.reset(START_STATION, false);
+        fracture.reset();
         snapCamera = true;
       }
       if (queueHudPaused !== loop.paused) {
@@ -436,7 +463,7 @@ async function boot(): Promise<void> {
         }
       }
 
-      renderFrame(frameDt);
+      renderFrame(frameDt, loop.paused ? 0 : frameDt);
       const fps = frameEmaMs > 0.1 ? 1000 / frameEmaMs : 0;
       hud.update({
         speedKmh: sim.speedKmh,
@@ -444,8 +471,6 @@ async function boot(): Promise<void> {
         rpm: sim.rpm,
         redline: HUAYRA.redline,
         cruise: sim.cruise,
-        handsFree: sim.handsFree,
-        cruiseReengage: HUAYRA.cruiseReengage,
         camera: cameraPreset,
         quality: quality.label,
         qualityTier: quality.tier,
@@ -469,7 +494,17 @@ async function boot(): Promise<void> {
   const filmHost: FilmCaptureHost = {
     renderer: bundle.renderer,
     baseExposure: BASE_EXPOSURE,
-    renderToTarget: (target) => passes.renderToTarget(target, focus),
+    renderToTarget: (target, width, height) => {
+      const previousAspect = camera.aspect;
+      camera.aspect = captureAspect(width, height);
+      camera.updateProjectionMatrix();
+      try {
+        passes.renderToTarget(target, focus);
+      } finally {
+        camera.aspect = previousAspect;
+        camera.updateProjectionMatrix();
+      }
+    },
     filePrefix: 'vespera_film',
   };
   let captureQueue: Promise<void> = Promise.resolve();
@@ -525,6 +560,7 @@ async function boot(): Promise<void> {
     qualityState,
     getQuality: () => qualityState(),
     adapterInfo: bundle.adapterInfo,
+    adapterPreference,
     backend: bundle.backend,
     sliceLength: SLICE_LENGTH,
     cameraPreset: () => cameraPreset,
@@ -534,10 +570,11 @@ async function boot(): Promise<void> {
       return ok;
     },
     cycleCamera,
-    teleport: (s: number, speed = 0, cruise = true) => {
+    teleport: (s: number, speed = 0, cruise = false) => {
       sim.reset(s, cruise);
       sim.speed = speed;
       sim.rpm = Math.max(sim.rpm, sim.wheelDrivenRpm());
+      fracture.reset();
       snapCamera = true;
       updateCarTransform();
       updateCamera(0);
@@ -568,22 +605,30 @@ async function boot(): Promise<void> {
       rpm: sim.rpm,
       lateralOffset: sim.lateralOffset,
       yaw: sim.yaw,
+      x: sim.x,
+      z: sim.z,
+      heading: sim.heading,
+      roll: sim.roll,
+      onRoad: sim.onRoad,
+      offRoad: sim.offRoad,
       cruise: sim.cruise,
       steering: sim.steering,
       steerAngle: sim.steerAngle,
       wheelSpinFront: sim.wheelSpinFront,
       paused: loop.paused,
       camera: cameraPreset,
+      cameraAspect: camera.aspect,
       quality: quality.tier,
       qualityLabel: quality.label,
       dynamicScale,
       pixelRatio: appliedPixelRatio,
       effectivePixelRatio: appliedPixelRatio,
-      shadowMapSize: bootShadowMapSize,
+      shadowMapSize,
       frameMs: frameEmaMs,
       fps: 1000 / frameEmaMs,
       backend: bundle.backend,
       adapterInfo: bundle.adapterInfo,
+      adapterPreference,
     }),
     world: () => ({
       terrainVertices: terrain.vertexCount,
@@ -593,7 +638,20 @@ async function boot(): Promise<void> {
       rocks: scatter.rocks,
       tussocks: scatter.tussocks,
       pines: scatter.pines,
-      shadowMapSize: bootShadowMapSize,
+      shrubs: scatter.shrubs,
+      ferns: scatter.ferns,
+      visibleRocks: scatter.budget.rocks,
+      visibleTussocks: scatter.budget.tussocks,
+      visiblePines: scatter.budget.pines,
+      visibleShrubs: scatter.budget.shrubs,
+      visibleFerns: scatter.budget.ferns,
+      shadowMapSize,
+      shadowCascades: sky.cascadeCount,
+      smokeCount: smoke.count,
+      smokeCards: smoke.cards,
+      fractureObstacles: fracture.obstacleCount,
+      fractureShards: fracture.shardCount,
+      depthOfField: passes.depthOfFieldEnabled ? 1 : 0,
       scenePassMs: passes.timings.scenePassMs,
     }),
   };

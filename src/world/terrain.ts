@@ -1,4 +1,4 @@
-// Procedural heightfield: polar grid centred on the tarn, 4 m rings near the road, 16 m+ far.
+// Procedural heightfield: polar grid centred on the tarn, 2 m rings near the road, 16 m+ far.
 import { BufferGeometry, Float32BufferAttribute, Mesh, Uint32BufferAttribute, type Material } from 'three/webgpu';
 import type { NearestRoute } from '../route/route';
 import {
@@ -73,12 +73,57 @@ export function ridgedFbm(x: number, z: number, octaves = 5): number {
 
 const scratchNear: NearestRoute = { d: 0, s: 0, y: 0, index: 0 };
 
+/** Soft basalt stratus shelf: flat treads connected by smooth risers. */
+function terraceHeight(h: number, step: number, treadLo: number, treadHi: number): number {
+  const q = h / step;
+  const i = Math.floor(q);
+  const f = q - i;
+  return (i + smoothstepRange(treadLo, treadHi, f)) * step;
+}
+
 function naturalHill(x: number, z: number, q: number): number {
   const outDist = Math.max(0, q - 1) * 125;
-  const ridge = ridgedFbm(x * 0.0042 + 11.3, z * 0.0042 - 7.7);
+  // Layered ridged relief: macro caldera ridge, mid buttresses and fine crinkled rock.
+  const macro = ridgedFbm(x * 0.0042 + 11.3, z * 0.0042 - 7.7, 5);
+  const mid = ridgedFbm(x * 0.0115 - 4.7, z * 0.0115 + 8.9, 4);
+  const fine = ridgedFbm(x * 0.031 + 2.4, z * 0.031 - 6.1, 3);
   const detail = fbm(x * 0.018 + 3.1, z * 0.018 + 9.2, 4);
-  const rise = smoothstepRange(6, 90, outDist) * 11 + smoothstepRange(70, 430, outDist) * 86 * (0.32 + 0.68 * ridge);
-  const base = 1.05 + rise + smoothstepRange(4, 40, outDist) * (detail * 4.2 - 1.4);
+  const crag = fbm(x * 0.061 - 5.3, z * 0.061 + 1.7, 3);
+
+  // Low shore shelf and tussock flats between the waterline and the road.
+  const shelfT = smoothstepRange(3, 46, outDist);
+  const shelf = shelfT * (2.2 + (detail * 0.5 + 0.5) * 3.4 + macro * 2.0);
+
+  // Inner caldera wall: steep ridged basalt ramps just beyond the shore road.
+  const wallT = smoothstepRange(58, 245, outDist);
+  const wallShape = 0.34 + 0.66 * (macro * 0.62 + mid * 0.38);
+  const wall = wallT * (46 + 54 * wallShape);
+
+  // Distant snow rim, displaced by the macro ridge so the skyline varies around the basin.
+  const rimT = smoothstepRange(190, 590, outDist + (macro - 0.5) * 110);
+  const rimShape = 0.22 + 0.78 * (macro * 0.42 + mid * 0.36 + fine * 0.22);
+  const rim = rimT * (54 + 92 * rimShape);
+
+  // Mid-frequency erosion and crags grow as the ground pulls away from the shore.
+  const rugged = smoothstepRange(24, 120, outDist);
+  const crags = rugged * (detail * 3.0 + crag * 2.2 + (fine - 0.5) * 3.0 * smoothstepRange(80, 300, outDist));
+
+  let base = 1.2 + shelf + wall + rim + crags * (0.55 + 0.45 * wallT);
+
+  // Basalt strata shelves: varied ledges cut across the caldera walls and rim.
+  const shelfFade = smoothstepRange(30, 100, outDist);
+  if (shelfFade > 0.001) {
+    const warp1 = fbm(x * 0.0078 + 7.4, z * 0.0078 - 3.8, 2) * 2.9;
+    const shelfStrength = (0.34 + 0.34 * smoothstepRange(-0.25, 0.35, mid)) * shelfFade;
+    const stepped1 = terraceHeight(base + warp1, 7.0, 0.3, 0.72) - warp1;
+    base = lerp(base, stepped1, shelfStrength);
+
+    const warp2 = fbm(x * 0.017 - 9.6, z * 0.017 + 4.2, 2) * 1.15;
+    const stepped2 = terraceHeight(base + warp2, 2.7, 0.32, 0.7) - warp2;
+    const fineFade = shelfFade * (0.4 + 0.6 * (1 - smoothstepRange(450, 800, outDist)));
+    base = lerp(base, stepped2, 0.22 * fineFade);
+  }
+
   return Math.max(0.02, base) * smoothstepRange(1.0, 1.035, q);
 }
 
@@ -126,15 +171,16 @@ export interface TerrainResult {
 }
 
 export function buildTerrain(material: Material): TerrainResult {
-  const columns = 288;
+  const columns = 384;
   const radii: number[] = [];
-  for (let r = 0; r <= 112; r += 16) radii.push(r);
-  for (let r = 116; r <= 268; r += 4) radii.push(r);
-  let r = 268;
-  while (r < 950) {
-    r += 10 + 0.05 * (r - 268);
-    radii.push(r);
-  }
+  for (let r = 0; r <= 96; r += 16) radii.push(r);
+  for (let r = 100; r <= 148; r += 6) radii.push(r);
+  // 2 m rings over the shore road and causeway abutment band (r = 150 .. 234 m).
+  for (let r = 150; r <= 234; r += 2) radii.push(r);
+  for (let r = 240; r <= 280; r += 5) radii.push(r);
+  for (let r = 290; r <= 400; r += 10) radii.push(r);
+  for (let r = 416; r <= 608; r += 16) radii.push(r);
+  for (let r = 636; r <= 948; r += 24) radii.push(r);
   const rows = radii.length;
   const positions = new Float32Array(rows * columns * 3);
   const colors = new Float32Array(rows * columns * 3);
@@ -157,18 +203,31 @@ export function buildTerrain(material: Material): TerrainResult {
       positions[p] = x;
       positions[p + 1] = h;
       positions[p + 2] = z;
-      // Colour: basalt ground, wet shore band, tussock tint, distant snow.
+      // Colour: dark basalt with strata bands, wet shore band, tussock tint, distant snow.
       const q = tarnQ(x, z);
       const n = fbm(x * 0.03 + 2.2, z * 0.03 - 5.4, 3);
       const n2 = valueNoise(x * 0.11, z * 0.11);
-      let cr = 0.064 + n * 0.02 + n2 * 0.008;
-      let cg = 0.066 + n * 0.019 + n2 * 0.008;
-      let cb = 0.074 + n * 0.02 + n2 * 0.009;
+      const band = fbm(x * 0.14 + h * 0.18, z * 0.14 - h * 0.11, 2);
+      const strata = Math.sin(h * 0.62 + n * 4.2);
+      let cr = 0.062 + n * 0.021 + n2 * 0.008 + strata * 0.006;
+      let cg = 0.065 + n * 0.02 + n2 * 0.008 + strata * 0.005;
+      let cb = 0.073 + n * 0.022 + n2 * 0.01 + band * 0.01;
+      // Oxidized basalt bands break up the caldera walls between rock shelves.
+      const wallTone = smoothstepRange(5, 20, h) * (1 - smoothstepRange(46, 72, h));
+      const oxidize = wallTone * smoothstepRange(-0.1, 0.4, band);
+      cr = lerp(cr, 0.105, oxidize * 0.28);
+      cg = lerp(cg, 0.082, oxidize * 0.22);
+      cb = lerp(cb, 0.065, oxidize * 0.18);
+      // Dark strata breaks read as recessed shadow lines on the shelves.
+      const darkBand = smoothstepRange(0.55, 0.95, Math.abs(strata)) * smoothstepRange(6, 20, h) * 0.22;
+      cr *= 1 - darkBand;
+      cg *= 1 - darkBand;
+      cb *= 1 - darkBand;
       // Olive tussock patches on low ground away from the water.
-      const veg = smoothstepRange(0.05, 0.35, fbm(x * 0.022 - 8.1, z * 0.022 + 4.3, 3)) * (1 - smoothstepRange(12, 26, h)) * smoothstepRange(1.04, 1.12, q);
-      cr = lerp(cr, 0.085, veg * 0.55);
-      cg = lerp(cg, 0.082, veg * 0.55);
-      cb = lerp(cb, 0.052, veg * 0.55);
+      const veg = smoothstepRange(0.02, 0.34, fbm(x * 0.022 - 8.1, z * 0.022 + 4.3, 3)) * (1 - smoothstepRange(10, 26, h)) * smoothstepRange(1.04, 1.12, q);
+      cr = lerp(cr, 0.085, veg * 0.58);
+      cg = lerp(cg, 0.084, veg * 0.58);
+      cb = lerp(cb, 0.052, veg * 0.58);
       // Wet dark band at the waterline.
       const wet = (1 - smoothstepRange(1.0, 1.05, q)) + (1 - smoothstepRange(-0.2, 0.25, h));
       const wetClamped = clamp(wet, 0, 1);
@@ -176,8 +235,8 @@ export function buildTerrain(material: Material): TerrainResult {
       cg = lerp(cg, 0.027, wetClamped * 0.8);
       cb = lerp(cb, 0.032, wetClamped * 0.8);
       // Snow rim.
-      const snow = smoothstepRange(52, 78, h + n * 9);
-      const sa = snow * (0.75 + 0.25 * (n2 * 0.5 + 0.5));
+      const snow = smoothstepRange(50, 78, h + n * 8 + band * 2);
+      const sa = snow * (0.72 + 0.28 * (n2 * 0.5 + 0.5));
       cr = lerp(cr, lerp(snowA[0], snowB[0], sa), snow);
       cg = lerp(cg, lerp(snowA[1], snowB[1], sa), snow);
       cb = lerp(cb, lerp(snowA[2], snowB[2], sa), snow);

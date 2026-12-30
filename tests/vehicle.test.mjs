@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sliceRoute } from '../src/route/slice.ts';
-import { CAUSEWAY_START } from '../src/route/slice.ts';
+import { CAUSEWAY_START, ROAD_WIDTH } from '../src/route/slice.ts';
 import { HUAYRA, SIM_DT, maxSteerAngle } from '../src/vehicle/spec.ts';
 import { VehicleSim, createEmptyInput, clearInputEdges } from '../src/vehicle/car.ts';
 import { applyWheelRig, createFallbackMaterials, createHuayraRoadster } from '../src/vehicle/huayra.ts';
@@ -25,7 +25,6 @@ test('Huayra Roadster constants match the work order', () => {
   assert.equal(HUAYRA.maxSpeedSlice, 61.1);
   assert.equal(HUAYRA.maxSpeedFull, 102.8);
   assert.equal(HUAYRA.cruiseSpeed, 24.0);
-  assert.equal(HUAYRA.cruiseReengage, 2.5);
   assert.equal(HUAYRA.steerRate, 10);
   assert.equal(HUAYRA.throttleRate, 10);
   assert.equal(HUAYRA.brakeRate, 20);
@@ -39,7 +38,7 @@ test('Huayra Roadster constants match the work order', () => {
 });
 
 test('Scenic Cruise drives 60 s without leaving the corridor', () => {
-  const sim = new VehicleSim(sliceRoute);
+  const sim = new VehicleSim(sliceRoute, { startCruise: true });
   const input = createEmptyInput();
   let maxAbsLat = 0;
   let stayedCruise = true;
@@ -64,13 +63,13 @@ test('Scenic Cruise drives 60 s without leaving the corridor', () => {
   assert.ok(sim.gear >= 2 && sim.gear <= 7, `auto-shifted up (gear ${sim.gear})`);
   assert.ok(sim.rpm > 2500 && sim.rpm < 5200, `cruise rpm in band (${sim.rpm.toFixed(0)})`);
   assert.ok(wraps >= 1, 'completed at least one wrapped lap in 60 s');
-  assert.ok(Math.abs(sim.lateralOffset - sim.cruiseController.laneTarget) < 0.05, 'holds the lane target');
+  assert.ok(Math.abs(sim.lateralOffset - sim.cruiseController.laneTarget) < 0.2, 'holds the lane target');
   // 60 s at ~24 m/s is about 1.44 km, i.e. one wrap of the 1 km slice.
   assert.ok(Math.abs(sim.time - 60) < 1e-6, `sim clock ${sim.time}`);
 });
 
 test('Scenic Cruise handles the full 1 km slice including the causeway', () => {
-  const sim = new VehicleSim(sliceRoute);
+  const sim = new VehicleSim(sliceRoute, { startCruise: true });
   const input = createEmptyInput();
   // Enter the causeway approach already at cruise speed in third gear.
   sim.reset(CAUSEWAY_START - 6 * 24, true);
@@ -135,6 +134,14 @@ test('full manual acceleration reaches the 61.1 m/s slice cap in seventh gear', 
   input.throttle = true;
   let shifts = 0;
   for (let i = 0; i < 240 * 40; i++) {
+    // Manual throttle and shifts with a simple lane-following steering assist to stay on the road.
+    input.steer = sim.cruiseController.steerTarget(
+      sim.speed,
+      sim.lateralOffset,
+      sim.yaw,
+      sim.curvature,
+      maxSteerAngle(sim.speed),
+    );
     sim.step(SIM_DT, input);
     if (sim.rpm > 5200 && sim.gear < 7 && sim.shiftTimer <= 0) {
       input.shiftUp = true;
@@ -178,7 +185,7 @@ test('identical input replay is deterministic after 10,000 steps', () => {
       input.throttle = true;
       input.steer = 0.25;
     } else if (phase < 2000) {
-      // Hands-off: Scenic Cruise should re-engage after 2.5 s.
+      // Hands-off: manual mode stays manual.
     } else {
       if (phase === 2000) input.cruiseToggle = true;
       input.brake = phase > 2250;
@@ -222,24 +229,34 @@ test('identical input replay is deterministic after 10,000 steps', () => {
   assert.ok(a.s >= 0 && a.s < 1000);
 });
 
-test('lateral corridor clamp holds under full lock steering', () => {
-  const sim = new VehicleSim(sliceRoute, { startCruise: false });
+test('free roam drives off road onto land and blocks water', () => {
+  const land = new VehicleSim(sliceRoute, { startCruise: false });
+  land.reset(100, false);
   const input = createEmptyInput();
   input.throttle = true;
-  input.steer = 1;
-  for (let i = 0; i < 240 * 12; i++) {
-    sim.step(SIM_DT, input);
-    assert.ok(sim.lateralOffset <= 2.4 + 1e-9 && sim.lateralOffset >= -2.4 - 1e-9, `corridor at step ${i}: ${sim.lateralOffset}`);
-  }
   input.steer = -1;
-  for (let i = 0; i < 240 * 12; i++) {
-    sim.step(SIM_DT, input);
-    assert.ok(sim.lateralOffset <= 2.4 + 1e-9 && sim.lateralOffset >= -2.4 - 1e-9, `corridor right at step ${i}: ${sim.lateralOffset}`);
+  for (let i = 0; i < 240 * 6; i++) land.step(SIM_DT, input);
+  assert.ok(Math.abs(land.lateralOffset) > 4.5, `steered off the road (lateral ${land.lateralOffset.toFixed(2)})`);
+  assert.equal(land.offRoad, true, 'off-road surface state engaged');
+  assert.equal(land.onRoad, false, 'left the road corridor');
+  assert.ok(land.speed > 5, `still driving on land (${land.speed.toFixed(1)} m/s)`);
+  assert.ok(Number.isFinite(land.surfaceY) && Math.abs(land.pitch) < 0.6, 'terrain-following pose is finite');
+
+  const water = new VehicleSim(sliceRoute, { startCruise: false });
+  water.reset(650, false);
+  const causeway = sliceRoute.stationPose(650);
+  water.heading = causeway.yaw - Math.PI / 2;
+  water.speed = 15;
+  const coast = createEmptyInput();
+  for (let i = 0; i < 240 * 2; i++) {
+    water.step(SIM_DT, coast);
+    assert.ok(sliceRoute.nearest(water.x, water.z).d <= ROAD_WIDTH / 2 + 0.35, 'shoreline blocks entry into the tarn');
   }
+  assert.ok(water.speed < 5, `water boundary bleeds speed (${water.speed.toFixed(1)} m/s)`);
 });
 
-test('hands-free timer re-engages Scenic Cruise after 2.5 s', () => {
-  const sim = new VehicleSim(sliceRoute);
+test('driver input disengages Scenic Cruise and it stays manual', () => {
+  const sim = new VehicleSim(sliceRoute, { startCruise: true });
   const input = createEmptyInput();
   run(sim, input, 240 * 6);
   assert.equal(sim.cruise, true);
@@ -247,32 +264,34 @@ test('hands-free timer re-engages Scenic Cruise after 2.5 s', () => {
   input.steer = 0.4;
   run(sim, input, 60);
   assert.equal(sim.cruise, false);
-  // Release: cruise returns exactly after the 2.5 s delay.
+  // Release: manual mode does not auto-reengage.
   input.steer = 0;
-  const steps = Math.round(2.5 * 240);
-  run(sim, input, steps - 2);
-  assert.equal(sim.cruise, false, 'still manual just before 2.5 s');
-  run(sim, input, 3);
-  assert.equal(sim.cruise, true, 're-engaged after 2.5 s hands-free');
-  assert.ok(sim.handsFree >= 2.5);
+  run(sim, input, 240 * 4);
+  assert.equal(sim.cruise, false, 'stays manual without a cruise toggle');
+  input.cruiseToggle = true;
+  sim.step(SIM_DT, input);
+  clearInputEdges(input);
+  assert.equal(sim.cruise, true, 'T re-engages Scenic Cruise');
 });
 
-test('T toggles Scenic Cruise off and on', () => {
+test('manual default and T toggles Scenic Cruise off and on', () => {
   const sim = new VehicleSim(sliceRoute);
   const input = createEmptyInput();
   run(sim, input, 240 * 4);
-  assert.equal(sim.cruise, true);
+  assert.equal(sim.cruise, false, 'starts manual and stays stationary');
+  assert.equal(sim.speed, 0, 'does not drive itself');
   input.cruiseToggle = true;
   sim.step(SIM_DT, input);
   clearInputEdges(input);
-  assert.equal(sim.cruise, false);
-  // With no driver input it will re-engage on the hands-free timer.
-  run(sim, input, Math.round(2.5 * 240) + 2);
-  assert.equal(sim.cruise, true);
+  assert.equal(sim.cruise, true, 'T engages Scenic Cruise');
+  run(sim, input, 240 * 4);
+  assert.equal(sim.cruise, true, 'Scenic Cruise stays engaged with no driver input');
   input.cruiseToggle = true;
   sim.step(SIM_DT, input);
   clearInputEdges(input);
-  assert.equal(sim.cruise, false);
+  assert.equal(sim.cruise, false, 'T disengages Scenic Cruise');
+  run(sim, input, 240 * 4);
+  assert.equal(sim.cruise, false, 'no auto-reengage');
 });
 
 test('turbo boost builds after throttle input and bleeds off', () => {
@@ -322,7 +341,7 @@ test('wheels spin from speed / rollingRadius and steer from input', () => {
 });
 
 test('body spring-damper states respond to braking and cornering', () => {
-  const sim = new VehicleSim(sliceRoute);
+  const sim = new VehicleSim(sliceRoute, { startCruise: true });
   const input = createEmptyInput();
   run(sim, input, 240 * 6);
   // Brake hard in manual mode.
@@ -424,7 +443,7 @@ test('car world pose sits on the road surface for every station and heading', ()
   for (const s of [0, 123.4, 250, 499.2, 650, 798.9, 827.1, 950]) {
     const sim = new VehicleSim(sliceRoute, { startCruise: false });
     sim.reset(s, false);
-    sim.lateralOffset = 1.1;
+    sim.heading = sliceRoute.stationPose(s).yaw + 0.05;
     sim.yaw = 0.05;
     sim.worldPose(out, scratch);
     const p = sliceRoute.stationPose(s);

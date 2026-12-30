@@ -29,8 +29,10 @@ import {
   mx_noise_float,
   normalize,
   normalLocal,
+  normalWorld,
   normalWorldGeometry,
   normalView,
+  positionGeometry,
   positionLocal,
   positionViewDirection,
   positionWorld,
@@ -40,6 +42,7 @@ import {
   time,
   transformNormalByViewMatrix,
   uv,
+  varying,
   vec2,
   vec3,
   vertexColor,
@@ -48,6 +51,16 @@ import type { CarMaterials } from '../vehicle/huayra';
 import { LANE_OFFSET, ROAD_WIDTH, SUN_DIRECTION, TARN } from '../route/slice';
 
 type FloatNode = Node<'float'>;
+
+function sunDirectionNode(): Node<'vec3'> {
+  return normalize(vec3(SUN_DIRECTION.x, SUN_DIRECTION.y, SUN_DIRECTION.z));
+}
+
+/** Schlick-style view fresnel used across paint, glass, carbon, chrome and wet surfaces. */
+function viewFresnel(exponent: number): FloatNode {
+  const ndv = clamp(abs(dot(normalView, positionViewDirection)), 0.0, 1.0);
+  return pow(float(1.0).sub(ndv), float(exponent));
+}
 
 interface WeaveSample {
   color: Node<'vec3'>;
@@ -95,29 +108,74 @@ function attachEnvironment<T extends MeshPhysicalNodeMaterial | MeshStandardNode
 export function createCarMaterials(environment?: Texture | null): CarMaterials {
   // ---------------------------------------------------------------- Blu Vespera paint
   const paint = new MeshPhysicalNodeMaterial({
-    color: new Color(0x1447b0),
-    metalness: 0.72,
-    roughness: 0.28,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.05,
+    color: new Color(0x0d2f8a),
+    metalness: 0.78,
+    roughness: 0.26,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.028,
+    ior: 1.5,
+    specularIntensity: 1.0,
+    sheen: 0.18,
+    sheenRoughness: 0.35,
+    sheenColor: new Color(0x8fb5e8),
   });
   paint.name = 'paint';
   {
     const p = positionLocal;
     // Broad depth mottling, dense metallic flake and a finer orange-peel field.
     const depth = mx_noise_float(vec3(p.x.mul(2.3), p.y.mul(2.1), p.z.mul(1.7)));
+    const depthFine = mx_noise_float(vec3(p.x.mul(5.1), p.y.mul(4.4), p.z.mul(4.7)));
     const flake = mx_noise_float(vec3(p.x.mul(190.0), p.y.mul(190.0), p.z.mul(190.0)));
+    const flakeFine = mx_noise_float(vec3(p.x.mul(410.0), p.y.mul(410.0), p.z.mul(410.0)));
     const peel = mx_noise_float(vec3(p.x.mul(126.0), p.y.mul(126.0), p.z.mul(96.0)));
-    const deepBlue = color(0x0a2b86);
-    const midBlue = color(0x1550c8);
-    const flakeBlue = color(0x8ab4ff);
-    const depthMix = depth.mul(0.5).add(0.5);
-    const flakeMix = flake.mul(0.5).add(0.5);
-    paint.colorNode = mix(deepBlue, midBlue, depthMix).add(flakeBlue.mul(flakeMix).mul(0.15));
-    paint.roughnessNode = float(0.235).add(peel.abs().mul(0.04)).add(flakeMix.mul(0.035));
-    paint.clearcoatNode = float(0.94).add(peel.mul(0.025));
-    paint.clearcoatRoughnessNode = float(0.032).add(peel.abs().mul(0.026)).add(flake.abs().mul(0.008));
-    attachEnvironment(paint, environment, 1.25);
+    // Finite-difference taps give real surface slopes for orange peel and flake normals.
+    const peelDx = mx_noise_float(vec3(p.x.mul(126.0).add(0.8), p.y.mul(126.0), p.z.mul(96.0))).sub(peel);
+    const peelDz = mx_noise_float(vec3(p.x.mul(126.0), p.y.mul(126.0), p.z.mul(96.0).add(0.8))).sub(peel);
+    const flakeDx = mx_noise_float(vec3(p.x.mul(190.0).add(0.7), p.y.mul(190.0), p.z.mul(190.0))).sub(flake);
+    const flakeDz = mx_noise_float(vec3(p.x.mul(190.0), p.y.mul(190.0), p.z.mul(190.0).add(0.7))).sub(flake);
+    const deepBlue = color(0x051a55);
+    const midBlue = color(0x1044b6);
+    const brightBlue = color(0x2d79e8);
+    const flakeBlue = color(0x9cc8ff);
+    const warmSheen = color(0xffd5a4);
+    const coolSheen = color(0x8fc2ff);
+    const depthMix = clamp(depth.mul(0.5).add(depthFine.mul(0.18)).add(0.5), 0.0, 1.0);
+    const flakeMix = clamp(flake.mul(0.5).add(0.5), 0.0, 1.0);
+    const sparkle = smoothstep(0.58, 0.92, flakeFine.mul(0.5).add(0.5));
+    const fresnel = viewFresnel(3.0);
+    const fresnelSoft = viewFresnel(1.7);
+    const nW = normalWorld;
+    const viewW = normalize(cameraPosition.sub(positionWorld));
+    const ndvW = clamp(dot(nW, viewW), 0.0, 1.0);
+    const fresnelW = pow(float(1.0).sub(ndvW), float(3.0));
+    const reflW = nW.mul(dot(nW, viewW).mul(2.0)).sub(viewW);
+    const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(18.0));
+    // Deep metallic flop with bright blue depth, flake sparkle and cool or warm grazing sheen.
+    const basePaint = mix(deepBlue, midBlue, depthMix)
+      .add(brightBlue.mul(depthMix.mul(depthMix).mul(0.24)))
+      .add(flakeBlue.mul(flakeMix.mul(0.16)).add(flakeBlue.mul(sparkle).mul(fresnelSoft).mul(0.55)))
+      .add(warmSheen.mul(sunFace).mul(fresnelSoft.mul(0.55).add(0.08)));
+    paint.colorNode = mix(basePaint, coolSheen, fresnel.mul(0.42));
+    paint.roughnessNode = clamp(
+      float(0.225).add(peel.abs().mul(0.04)).add(flakeMix.mul(0.03)).sub(fresnelW.mul(0.035)),
+      0.16,
+      0.35,
+    );
+    paint.clearcoatNode = clamp(float(0.96).add(peel.mul(0.03)).add(fresnel.mul(0.04)), 0.88, 1.0);
+    paint.clearcoatRoughnessNode = clamp(
+      float(0.022).add(peel.abs().mul(0.028)).add(flake.abs().mul(0.01)).sub(fresnel.mul(0.012)),
+      0.012,
+      0.09,
+    );
+    // Orange peel perturbs the clearcoat normal; metallic flake perturbs the base layer normal.
+    const peelNormal = normalize(normalWorldGeometry.add(vec3(peelDx.mul(0.045), 0.0, peelDz.mul(0.045))));
+    paint.clearcoatNormalNode = transformNormalByViewMatrix(peelNormal, cameraViewMatrix);
+    const flakeNormal = normalize(normalWorldGeometry.add(vec3(flakeDx.mul(0.05), 0.0, flakeDz.mul(0.05))));
+    paint.normalNode = transformNormalByViewMatrix(flakeNormal, cameraViewMatrix);
+    paint.emissiveNode = mix(coolSheen, warmSheen, sunFace.mul(0.8)).mul(
+      fresnelSoft.mul(0.16).add(sunFace.mul(0.12)),
+    );
+    attachEnvironment(paint, environment, 1.75);
   }
 
   // ---------------------------------------------------------------- 2x2 twill carbon aero
@@ -152,11 +210,25 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     // Fade the fine weave at distance so wide camera shots stay stable.
     const dist = length(cameraPosition.sub(positionWorld));
     const far = smoothstep(12.0, 28.0, dist);
-    carbon.colorNode = mix(weaveColor, color(0x151a21), far);
-    carbon.roughnessNode = mix(weaveRough, float(0.36), far);
-    carbon.clearcoatNode = float(0.82).add(weaveDome.mul(0.08));
-    carbon.clearcoatRoughnessNode = float(0.08).add(float(1.0).sub(weaveDome).mul(0.06));
-    attachEnvironment(carbon, environment, 1.0);
+    const fresnel = viewFresnel(3.0);
+    const nW = normalWorld;
+    const viewW = normalize(cameraPosition.sub(positionWorld));
+    const reflW = nW.mul(dot(nW, viewW).mul(2.0)).sub(viewW);
+    const sunSheen = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(14.0));
+    const carbonBase = mix(weaveColor, color(0x151a21), far);
+    // Cool grazing rim on the clearcoated weave plus a warm sun-kissed sheen.
+    carbon.colorNode = mix(carbonBase, color(0x6f8fb8), fresnel.mul(0.32)).add(
+      color(0xffd9ad).mul(sunSheen.mul(fresnel.add(0.1)).mul(0.12)),
+    );
+    carbon.roughnessNode = clamp(mix(weaveRough, float(0.36), far).sub(fresnel.mul(0.05)), 0.2, 0.5);
+    carbon.clearcoatNode = clamp(float(0.84).add(weaveDome.mul(0.08)).add(fresnel.mul(0.12)), 0.84, 1.0);
+    carbon.clearcoatRoughnessNode = clamp(
+      float(0.085).add(float(1.0).sub(weaveDome).mul(0.055)).sub(fresnel.mul(0.03)),
+      0.035,
+      0.16,
+    );
+    carbon.emissiveNode = color(0x8aa8cc).mul(fresnel.mul(fresnel).mul(0.1).add(sunSheen.mul(0.06)));
+    attachEnvironment(carbon, environment, 1.3);
   }
 
   // ---------------------------------------------------------------- tinted dark blue glass
@@ -175,11 +247,16 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
   glass.name = 'glass';
   {
     const ndv = clamp(abs(dot(normalView, positionViewDirection)), 0.0, 1.0);
-    const fresnel = pow(float(1.0).sub(ndv), float(2.6));
-    glass.colorNode = mix(color(0x0b1c2e), color(0x4f7da8), fresnel.mul(0.7));
-    glass.opacityNode = mix(float(0.2), float(0.6), fresnel);
-    glass.roughnessNode = float(0.035);
-    attachEnvironment(glass, environment, 1.4);
+    const fresnel = pow(float(1.0).sub(ndv), float(2.4));
+    const graze = pow(float(1.0).sub(ndv), float(5.0));
+    // Fresnel gradient from dark tinted centre to bright sky-blue grazing rim.
+    glass.colorNode = mix(mix(color(0x081a2c), color(0x3f78a8), fresnel.mul(0.82)), color(0xffe2bd), graze.mul(0.26));
+    glass.opacityNode = clamp(mix(float(0.22), float(0.6), fresnel).add(graze.mul(0.2)), 0.2, 0.88);
+    glass.roughnessNode = clamp(float(0.038).sub(fresnel.mul(0.02)), 0.016, 0.05);
+    glass.clearcoatNode = float(1.0);
+    glass.clearcoatRoughnessNode = float(0.014);
+    glass.emissiveNode = color(0xa6cbff).mul(graze.mul(0.18).add(fresnel.mul(fresnel).mul(0.08)));
+    attachEnvironment(glass, environment, 1.85);
   }
 
   // ---------------------------------------------------------------- bright chrome
@@ -192,8 +269,16 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
   {
     const p = positionLocal;
     const polish = mx_noise_float(vec3(p.x.mul(58.0), p.y.mul(58.0), p.z.mul(58.0)));
-    chrome.roughnessNode = float(0.075).add(polish.abs().mul(0.035));
-    attachEnvironment(chrome, environment, 1.45);
+    const fresnel = viewFresnel(3.4);
+    const nW = normalWorld;
+    const viewW = normalize(cameraPosition.sub(positionWorld));
+    const reflW = nW.mul(dot(nW, viewW).mul(2.0)).sub(viewW);
+    const sunKiss = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(12.0));
+    // Cooler grazing tint and a warm sun-facing kiss keep chrome reflective and readable.
+    chrome.colorNode = mix(mix(color(0xe9eef4), color(0xc4d8f2), fresnel.mul(0.5)), color(0xffe8cc), sunKiss.mul(0.35));
+    chrome.metalnessNode = clamp(float(0.94).add(fresnel.mul(0.06)), 0.9, 1.0);
+    chrome.roughnessNode = clamp(float(0.06).add(polish.abs().mul(0.03)).sub(fresnel.mul(0.015)), 0.04, 0.12);
+    attachEnvironment(chrome, environment, 1.7);
   }
 
   // ---------------------------------------------------------------- tyre rubber with tread
@@ -242,9 +327,10 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     const bands = sin(radial.mul(260.0)).mul(0.5).add(0.5);
     // Low forged-noise pockets read as darker recessed metal.
     const recess = float(1.0).sub(smoothstep(0.38, 0.62, forged.mul(0.5).add(0.5)));
-    rim.colorNode = mix(color(0xa7aeb6), color(0x434952), recess.mul(0.6));
+    const fresnel = viewFresnel(3.0);
+    rim.colorNode = mix(mix(color(0xa7aeb6), color(0x434952), recess.mul(0.6)), color(0xd9e2ee), fresnel.mul(0.28));
     rim.roughnessNode = float(0.21).add(recess.mul(0.15)).add(bands.mul(0.025));
-    attachEnvironment(rim, environment, 1.2);
+    attachEnvironment(rim, environment, 1.35);
   }
 
   // ---------------------------------------------------------------- brushed and drilled brake disc
@@ -360,82 +446,163 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
 }
 
 /**
- * Analytic sky: zenith-horizon gradient, sun disc and glow, two height-haze layers and a
- * lightweight fbm cloud deck projected on a high plane, all driven by the view direction.
+ * Atmospheric sky: Rayleigh-style multi-stop gradient, Mie forward scattering and aureole,
+ * height haze, warped fbm cloud deck with cirrus streaks, sun disc with corona, and a
+ * grounded below-horizon haze. Driven by the view direction and SUN_DIRECTION.
  */
 export function createSkyMaterial(sunDirection: { x: number; y: number; z: number }): MeshBasicNodeMaterial {
   const mat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   const dir = normalize(positionLocal);
   const sunDir = normalize(vec3(sunDirection.x, sunDirection.y, sunDirection.z));
   const y = clamp(dir.y, 0.0, 1.0);
-  const zenith = color(0x081d45);
-  const midSky = color(0x2c5f9f);
-  const horizon = color(0xd2a883);
+  const oneMinusY = float(1.0).sub(y);
+  const zenith = color(0x04143a);
+  const highSky = color(0x0c2f6c);
+  const midSky = color(0x2a66a6);
+  const lowSky = color(0x7ea8c6);
+  const horizon = color(0xe0b189);
   const sunWarm = color(0xfff0cf);
-  const sky = mix(mix(horizon, midSky, pow(y, float(0.3))), zenith, pow(y, float(0.8)));
+  const sunGold = color(0xffc485);
+  const horizonHaze = color(0xf3b987);
+  const highHaze = color(0xbdd2e2);
   const sd = max(dot(dir, sunDir), 0.0);
-  // Two-layer height haze: dense warm layer hugging the horizon, thin cooler veil above.
-  const hazeLow = pow(float(1).sub(y), float(16)).mul(0.34);
-  const hazeHigh = pow(float(1).sub(y), float(4.5)).mul(0.12);
-  let col = sky.add(color(0xf3b987).mul(hazeLow)).add(color(0xbdd2e2).mul(hazeHigh));
-  // Warm forward scatter on the sun side of the horizon.
-  col = col.add(color(0xffc58c).mul(pow(sd, float(5)).mul(float(1).sub(y)).mul(0.16)));
 
-  // Cloud deck: three octaves of noise on the direction projected onto a high plane, with drift.
+  // Rayleigh-like scattering gradient: warm horizon haze through cyan low sky to cobalt zenith.
+  const sky = mix(
+    mix(
+      mix(mix(horizon, lowSky, pow(y, float(0.22))), midSky, pow(y, float(0.65))),
+      highSky,
+      pow(y, float(1.2)),
+    ),
+    zenith,
+    pow(y, float(2.4)),
+  );
+  // Height haze: dense warm aerosol layer hugging the horizon and a thin cool veil above.
+  const hazeLow = pow(oneMinusY, float(14)).mul(0.32);
+  const hazeHigh = pow(oneMinusY, float(4.0)).mul(0.11);
+  // Mie forward scattering: broad warm wash, mid aureole, tight glow and inner halo.
+  const airMass = oneMinusY.mul(0.8).add(0.2);
+  const mieBroad = pow(sd, float(4)).mul(0.16);
+  const mieMid = pow(sd, float(22)).mul(0.24);
+  const horizonGlow = pow(sd, float(6)).mul(oneMinusY).mul(0.22);
+  const baseSky = sky
+    .add(horizonHaze.mul(hazeLow))
+    .add(highHaze.mul(hazeHigh))
+    .add(sunGold.mul(mieBroad.mul(airMass)).add(sunWarm.mul(mieMid)))
+    .add(sunWarm.mul(horizonGlow));
+
+  // Cloud deck on a high-plane projection, domain-warped and drifting slowly in time.
   const proj = vec2(dir.x, dir.z).div(max(dir.y, 0.055));
   const drift = vec2(time.mul(0.0055), time.mul(0.0022));
-  const q = proj.mul(0.62);
-  const c1 = mx_noise_float(vec3(q.x.add(drift.x), q.y.add(drift.y), 0.37));
-  const c2 = mx_noise_float(vec3(q.x.mul(2.07).sub(drift.x.mul(1.7)), q.y.mul(2.07).add(drift.y), 2.31));
-  const c3 = mx_noise_float(vec3(q.x.mul(4.45).add(drift.x.mul(2.3)), q.y.mul(4.45).add(drift.y.mul(1.4)), 5.17));
-  const field = c1.mul(0.58).add(c2.mul(0.28)).add(c3.mul(0.14));
-  const cloudMask = smoothstep(0.04, 0.46, field);
+  const drift2 = vec2(time.mul(0.0021), time.mul(0.0034));
+  const warpX = mx_noise_float(vec3(proj.x.mul(0.24).add(drift2.x), proj.y.mul(0.24).add(drift2.y), 1.63));
+  const warpZ = mx_noise_float(vec3(proj.x.mul(0.24).sub(drift2.y), proj.y.mul(0.24).add(drift2.x), 7.21));
+  const qx = proj.x.mul(0.57).add(drift.x).add(warpX.mul(0.9));
+  const qz = proj.y.mul(0.57).add(drift.y).add(warpZ.mul(0.9));
+  const c1 = mx_noise_float(vec3(qx, qz, 0.37));
+  const c2 = mx_noise_float(vec3(qx.mul(2.07).sub(drift.x.mul(1.7)), qz.mul(2.07).add(drift.y), 2.31));
+  const c3 = mx_noise_float(vec3(qx.mul(4.45).add(drift.x.mul(2.3)), qz.mul(4.45).add(drift.y.mul(1.4)), 5.17));
+  const c4 = mx_noise_float(vec3(qx.mul(8.6).sub(drift.y.mul(1.9)), qz.mul(8.6).add(drift.x.mul(1.3)), 9.43));
+  const field = c1.mul(0.5).add(c2.mul(0.27)).add(c3.mul(0.15)).add(c4.mul(0.08));
+  const cloudMask = smoothstep(0.02, 0.44, field);
+  // High cirrus veil: strongly anisotropic noise visible at steeper elevations.
+  const cirrusX = proj.x.mul(0.32).add(proj.y.mul(0.55)).add(drift.x.mul(0.6));
+  const cirrusY = proj.y.mul(1.55).sub(proj.x.mul(0.22)).add(drift.y.mul(0.5));
+  const cirrus = smoothstep(0.56, 0.86, mx_noise_float(vec3(cirrusX, cirrusY, 4.71)).mul(0.5).add(0.5));
+  const cirrusMask = cirrus.mul(smoothstep(0.22, 0.55, y));
   // Fade clouds at the horizon to avoid stretching and thin them slightly at the zenith.
-  const fade = smoothstep(0.015, 0.16, dir.y).mul(float(1).sub(smoothstep(0.9, 1.0, dir.y)).mul(0.65));
-  const cover = cloudMask.mul(fade).mul(0.84);
-  const lit = clamp(sd.mul(1.6).add(field.mul(0.45)).add(0.28), 0.0, 1.0);
-  const cloudColor = mix(color(0x7d8ea3), color(0xffe4c4), lit).add(sunWarm.mul(pow(sd, float(6)).mul(0.4)));
-  col = mix(col, cloudColor, cover);
+  const fade = smoothstep(0.015, 0.16, dir.y).mul(float(1.0).sub(smoothstep(0.9, 1.0, dir.y).mul(0.6)));
+  const cover = clamp(cloudMask.mul(0.82).add(cirrusMask.mul(0.55)), 0.0, 0.92).mul(fade);
+  // Lighting on the deck: warm sunlit tops and silver linings, cool grey undersides.
+  const lit = clamp(sd.mul(1.45).add(field.mul(0.4)).add(0.24), 0.0, 1.0);
+  const cloudColor = mix(color(0x5f7188), color(0xd8c8b8), smoothstep(0.35, 0.7, lit))
+    .add(sunWarm.mul(pow(sd, float(5)).mul(0.45)))
+    .add(color(0xfff2dc).mul(cirrusMask.mul(0.35)));
+  const withClouds = mix(baseSky, cloudColor, cover);
 
-  const disc = pow(sd, float(5200)).mul(9.0).add(pow(sd, float(900)).mul(1.4));
+  // Sun disc and corona added after the deck so the sun stays visible through thin cloud.
+  const disc = pow(sd, float(5200)).mul(11.0).add(pow(sd, float(1400)).mul(2.6));
   const glow = pow(sd, float(110)).mul(0.55).add(pow(sd, float(9)).mul(0.17));
-  col = col.add(sunWarm.mul(disc.add(glow)));
+  const withSun = withClouds.add(sunWarm.mul(disc.add(glow)));
+
+  // Below the horizon: warm ground bounce fading into a darker nadir.
   const below = clamp(dir.y.negate().mul(14.0), 0.0, 1.0);
-  col = mix(col, color(0xb9b5b0), below);
+  const ground = mix(color(0x8f8174), color(0x4a4340), smoothstep(0.18, 0.95, dir.y.negate()));
+  const col = mix(withSun, ground, below);
   mat.colorNode = col;
   mat.name = 'sky';
   return mat;
 }
 
 /**
- * Tarn water. Analytic directional wave derivatives perturb the view-space normal, the
- * scene environment supplies the Fresnel sky reflection, and foam follows the tarn ellipse.
+ * Tarn water. Five directional Gerstner waves displace the subdivided plane in the vertex
+ * stage; their analytic slopes drive the view-space normal, Schlick fresnel, sky/body blend,
+ * shoreline and crest foam, and sun glint. The scene environment supplies the reflection.
  */
 export function createWaterMaterial(): MeshPhysicalNodeMaterial {
-  const mat = new MeshPhysicalNodeMaterial({ roughness: 0.08, metalness: 0.0, ior: 1.333, envMapIntensity: 2.4 });
+  const mat = new MeshPhysicalNodeMaterial({
+    roughness: 0.08,
+    metalness: 0.0,
+    ior: 1.333,
+    envMapIntensity: 2.8,
+  });
   mat.name = 'water';
   const p = positionWorld;
   const t = time;
   const viewVec = cameraPosition.sub(p);
   const dist = length(viewVec);
   const viewDir = normalize(viewVec);
-  const nearFade = float(1.0).sub(smoothstep(22.0, 150.0, dist));
+  const nearFade = float(1.0).sub(smoothstep(26.0, 160.0, dist));
+  const sunDir = sunDirectionNode();
 
-  // Wave height h = A sin(kx x + kz z + w t); its derivatives give the surface slope.
-  const ph1 = p.x.mul(0.12).add(p.z.mul(0.08)).add(t.mul(0.75));
-  const ph2 = p.x.mul(-0.22).add(p.z.mul(0.31)).add(t.mul(1.05));
-  const ph3 = p.x.mul(0.85).sub(p.z.mul(0.62)).add(t.mul(2.0));
-  const ph4 = p.x.mul(-1.7).add(p.z.mul(1.9)).add(t.mul(3.1));
-  const dhdx = cos(ph1)
-    .mul(0.0132)
-    .add(cos(ph2).mul(-0.0154))
-    .add(cos(ph3).mul(0.0383).mul(nearFade))
-    .add(cos(ph4).mul(-0.0374).mul(nearFade));
-  const dhdz = cos(ph1)
-    .mul(0.0088)
-    .add(cos(ph2).mul(0.0217))
-    .add(cos(ph3).mul(-0.0279).mul(nearFade))
-    .add(cos(ph4).mul(0.0418).mul(nearFade));
+  // Gerstner wave set: direction in XZ, wavelength (m), amplitude (m), steepness, phase offset.
+  const waves = [
+    { dx: 0.86, dz: 0.51, wavelength: 27.0, amp: 0.16, steep: 0.33, phase: 0.0 },
+    { dx: 0.42, dz: 0.91, wavelength: 15.5, amp: 0.095, steep: 0.3, phase: 1.3 },
+    { dx: 0.97, dz: -0.24, wavelength: 8.8, amp: 0.052, steep: 0.26, phase: 2.4 },
+    { dx: -0.55, dz: 0.83, wavelength: 5.2, amp: 0.026, steep: 0.22, phase: 3.7 },
+    { dx: 0.74, dz: -0.67, wavelength: 3.1, amp: 0.013, steep: 0.18, phase: 5.1 },
+  ];
+  const waveCount = waves.length;
+  const gravity = 9.81 * 0.7;
+  let maxHeight = 0;
+  const xz = vec2(positionGeometry.x.add(TARN.x), positionGeometry.z.add(TARN.z));
+  const centreDist = length(xz);
+  const dispFade = float(1.0).sub(smoothstep(640.0, 1020.0, centreDist));
+  let dispX: FloatNode = float(0.0);
+  let dispY: FloatNode = float(0.0);
+  let dispZ: FloatNode = float(0.0);
+  let slopeX: FloatNode = float(0.0);
+  let slopeZ: FloatNode = float(0.0);
+  for (let i = 0; i < waveCount; i++) {
+    const w = waves[i];
+    const len = Math.hypot(w.dx, w.dz) || 1;
+    const dx = w.dx / len;
+    const dz = w.dz / len;
+    const k = (Math.PI * 2) / w.wavelength;
+    const omega = Math.sqrt(gravity * k);
+    const theta = xz.x.mul(k * dx).add(xz.y.mul(k * dz)).add(t.mul(omega)).add(w.phase);
+    const s = sin(theta);
+    const c = cos(theta);
+    // Horizontal chop amplitude: Q * A = steepness / (k * N).
+    const horiz = w.steep / (k * waveCount);
+    dispX = dispX.add(c.mul(dx * horiz));
+    dispZ = dispZ.add(c.mul(dz * horiz));
+    dispY = dispY.add(s.mul(w.amp));
+    slopeX = slopeX.add(c.mul(w.amp * k * dx));
+    slopeZ = slopeZ.add(c.mul(w.amp * k * dz));
+    maxHeight += w.amp;
+  }
+  const displacement = vec3(dispX.mul(dispFade), dispY.mul(dispFade), dispZ.mul(dispFade));
+  mat.positionNode = positionLocal.add(displacement);
+
+  // Fine ripples add glitter near the camera without aliasing into the distance.
+  const r1 = p.x.mul(2.35).add(p.z.mul(1.7)).add(t.mul(3.6));
+  const r2 = p.x.mul(-4.1).add(p.z.mul(3.3)).add(t.mul(5.2));
+  const rippleSlopeX = cos(r1).mul(0.028).add(cos(r2).mul(0.015)).mul(nearFade);
+  const rippleSlopeZ = cos(r1).mul(0.036).add(cos(r2).mul(-0.019)).mul(nearFade);
+  const totalSlopeX = slopeX.add(rippleSlopeX);
+  const totalSlopeZ = slopeZ.add(rippleSlopeZ);
 
   // Shoreline foam on the water side of the tarn ellipse, broken up by noise and lapping.
   const qx = p.x.sub(TARN.x).div(TARN.rx);
@@ -447,36 +614,60 @@ export function createWaterMaterial(): MeshPhysicalNodeMaterial {
   const shore = q.add(foamNoise.mul(0.009)).add(foamFine.mul(0.003)).add(lap.mul(0.0045));
   const foamBand = smoothstep(0.970, 0.995, shore).mul(float(1.0).sub(smoothstep(1.012, 1.05, shore)));
   const foamBreak = clamp(foamFine.mul(0.35).add(foamNoise.mul(0.25)).add(0.72), 0.0, 1.0);
-  const foam = clamp(foamBand.mul(foamBreak).add(smoothstep(0.992, 1.0, shore).mul(0.25)), 0.0, 1.0);
+  const shoreFoam = clamp(
+    foamBand.mul(foamBreak).add(smoothstep(0.992, 1.0, shore).mul(0.25)),
+    0.0,
+    1.0,
+  );
+  // Whitecap foam breaks on Gerstner crests, streaked by noise.
+  const crestNorm = dispY.div(maxHeight);
+  const crestNoise = mx_noise_float(vec3(p.x.mul(0.55).add(t.mul(0.2)), 4.0, p.z.mul(0.55)));
+  const crestField = crestNorm.add(crestNoise.mul(0.16)).add(foamFine.mul(0.05));
+  const whitecap = smoothstep(0.52, 0.86, crestField).mul(foamBreak.mul(0.7).add(0.3));
+  const crestFade = smoothstep(0.15, 0.45, crestNorm);
+  const foam = clamp(max(shoreFoam, whitecap.mul(crestFade).mul(0.8)), 0.0, 1.0);
 
-  // Damp the ripples under foam, build the world normal, then convert it to view space.
-  const damp = float(1.0).sub(foam.mul(0.55));
-  const worldNormal = normalize(vec3(dhdx.mul(damp).negate(), 1.0, dhdz.mul(damp).negate()));
+  // Damp the slopes under foam, build the world normal, then convert it to view space.
+  const damp = float(1.0).sub(foam.mul(0.6));
+  const worldNormal = normalize(
+    vec3(totalSlopeX.mul(damp).negate(), 1.0, totalSlopeZ.mul(damp).negate()),
+  );
   mat.normalNode = transformNormalByViewMatrix(worldNormal, cameraViewMatrix);
 
   const ndv = clamp(dot(worldNormal, viewDir), 0.0, 1.0);
-  const fresnel = pow(float(1.0).sub(ndv), float(3.2));
-  const rippleTint = sin(p.x.mul(0.19).add(p.z.mul(0.13)).add(t.mul(0.6)));
-  const body = mix(color(0x06202b), color(0x0e3d47), clamp(rippleTint.mul(0.18).add(0.45), 0.0, 1.0));
-  // Grazing fresnel tint shifts from cool sky blue toward the warm horizon.
-  const skyTint = mix(color(0x7fb1cf), color(0xd8b48f), fresnel.mul(0.55));
-  const waterColor = mix(body, skyTint, clamp(fresnel.mul(0.72).add(0.04), 0.0, 0.85));
-  mat.colorNode = mix(waterColor, color(0xd9e0dc), foam.mul(0.85));
+  const fresnel = float(0.02).add(pow(float(1.0).sub(ndv), float(4.0)).mul(0.98));
+  const sunUp = max(dot(worldNormal, sunDir), 0.0);
+  const sss = smoothstep(0.25, 0.85, crestNorm.add(crestNoise.mul(0.25))).mul(sunUp.mul(0.65).add(0.35));
+  const rippleTint = sin(p.x.mul(0.19).add(p.z.mul(0.13)).add(t.mul(0.6))).mul(0.5).add(0.5);
+  const body = mix(color(0x041a24), color(0x0b3844), clamp(rippleTint.mul(0.25).add(0.38), 0.0, 1.0));
+  const bodyLit = body.add(color(0x1c6a62).mul(sss.mul(0.45)));
+  // Grazing fresnel shifts from cool sky blue toward the warm horizon.
+  const skyTint = mix(color(0x86b8d8), color(0xe2bd93), fresnel.mul(0.85));
+  const waterColor = mix(bodyLit, skyTint, clamp(fresnel.mul(0.92).add(0.02), 0.0, 0.94));
+  const foamColor = mix(color(0xc9d7d6), color(0xf2f5ef), foamFine.mul(0.3).add(0.6));
+  mat.colorNode = mix(waterColor, foamColor, foam.mul(0.9));
 
-  const roughSpread = abs(sin(ph3.add(ph1.mul(0.5)))).mul(0.035);
-  const baseRough = mix(float(0.045), float(0.10), smoothstep(18.0, 140.0, dist));
-  mat.roughnessNode = clamp(baseRough.add(roughSpread).add(foam.mul(0.62)), 0.035, 0.92);
+  const roughSpread = abs(sin(r1.add(r2.mul(0.5)))).mul(0.035);
+  const baseRough = mix(float(0.035), float(0.09), smoothstep(16.0, 150.0, dist));
+  mat.roughnessNode = clamp(baseRough.add(roughSpread).add(foam.mul(0.62)).add(sss.mul(0.02)), 0.03, 0.92);
 
-  // Explicit sun glint on the reflected view vector so the specular path reads clearly.
-  const sunDir = normalize(vec3(SUN_DIRECTION.x, SUN_DIRECTION.y, SUN_DIRECTION.z));
+  // Explicit sun glint on the reflected view vector, broken into sparkle by noise.
   const refl = worldNormal.mul(dot(worldNormal, viewDir).mul(2.0)).sub(viewDir);
   const sunAlign = max(dot(refl, sunDir), 0.0);
-  const glint = pow(sunAlign, float(320)).mul(2.6).add(pow(sunAlign, float(26)).mul(0.12));
-  mat.emissiveNode = color(0xffe8c4).mul(glint.mul(float(1.0).sub(foam.mul(0.85))));
+  const glitter = mx_noise_float(vec3(p.x.mul(2.7), 1.0, p.z.mul(2.7))).mul(0.35).add(0.85);
+  const glint = pow(sunAlign, float(520)).mul(5.2).mul(glitter)
+    .add(pow(sunAlign, float(70)).mul(0.5))
+    .add(pow(sunAlign, float(12)).mul(0.08));
+  mat.emissiveNode = color(0xffe9c6)
+    .mul(glint.mul(float(1.0).sub(foam.mul(0.85))))
+    .add(color(0x7fd0b8).mul(sss.mul(0.05)));
   return mat;
 }
 
-/** Asphalt ribbon: aggregate grain, macro patches, wheel tracks, edge wear and roughness variation. */
+/**
+ * Asphalt ribbon: aggregate grain and stone flecks, macro patches, wheel tracks, edge wear,
+ * damp wheel-path patches with lower roughness and a Fresnel sky sheen, plus micro bump.
+ */
 export function createRoadMaterial(): MeshStandardNodeMaterial {
   const mat = new MeshStandardNodeMaterial({ roughness: 0.84, metalness: 0.0 });
   mat.name = 'asphalt';
@@ -490,6 +681,9 @@ export function createRoadMaterial(): MeshStandardNodeMaterial {
   const grain = mx_noise_float(vec3(p.x.mul(27.0), p.y.mul(4.0), p.z.mul(27.0)));
   const grainFine = mx_noise_float(vec3(uvs.y.mul(41.0), 7.7, across.mul(41.0)));
   const speck = grain.mul(0.6).add(grainFine.mul(0.4));
+  // Brighter stone flecks at two scales catch sunlight in the aggregate.
+  const fleck = mx_noise_float(vec3(uvs.y.mul(13.0), 2.7, across.mul(13.0)));
+  const fleckSpark = smoothstep(0.62, 0.9, fleck.mul(0.5).add(0.5));
   // Four subtle darker wheel paths: two per lane at +-0.85 m from each lane centre.
   const innerTrack = laneOffsetTrack(LANE_OFFSET - 0.85, latAbs, 0.10, 0.30);
   const outerTrack = laneOffsetTrack(LANE_OFFSET + 0.85, latAbs, 0.12, 0.36);
@@ -497,19 +691,48 @@ export function createRoadMaterial(): MeshStandardNodeMaterial {
   const track = clamp(innerTrack.add(outerTrack).mul(trackVar).mul(0.85), 0.0, 1.0);
   const edgeDist = min(uvs.x, float(1.0).sub(uvs.x));
   const edgeWear = float(1.0).sub(smoothstep(0.012, 0.075, edgeDist));
+  // Damp wheel paths and low spots: darker, glossy patches that read as wet asphalt.
+  const wetField = mx_noise_float(vec3(p.x.mul(0.13), 11.3, p.z.mul(0.13)))
+    .mul(0.65)
+    .add(mx_noise_float(vec3(uvs.y.mul(0.09), 4.9, uvs.x.mul(1.7))).mul(0.35));
+  const wet = clamp(smoothstep(0.18, 0.58, wetField).add(track.mul(0.16)).mul(0.85), 0.0, 1.0);
   const base = mix(
     color(0x1f2227),
     color(0x363a41),
     clamp(macro.mul(0.32).add(patch.mul(0.18)).add(0.5), 0.0, 1.0),
   );
-  const grained = base.mul(speck.mul(0.16).add(0.94));
+  const grained = base.mul(speck.mul(0.16).add(0.94)).add(color(0x6f7174).mul(fleckSpark.mul(0.06)));
   const tracked = mix(grained, grained.mul(0.78), track);
   const edgeDust = clamp(edgeWear.mul(0.55).add(edgeWear.mul(speck).mul(0.18)), 0.0, 0.8);
-  mat.colorNode = mix(tracked, color(0x494641), edgeDust);
+  const dryCol = mix(tracked, color(0x494641), edgeDust);
+  const wetCol = dryCol.mul(0.64).add(color(0x0a0f14).mul(0.18));
+  mat.colorNode = mix(dryCol, wetCol, wet);
+  const baseRough = float(0.84)
+    .add(macro.mul(0.045))
+    .add(speck.mul(0.06))
+    .sub(track.mul(0.10))
+    .add(edgeWear.mul(0.10));
   mat.roughnessNode = clamp(
-    float(0.84).add(macro.mul(0.045)).add(speck.mul(0.06)).sub(track.mul(0.10)).add(edgeWear.mul(0.10)),
-    0.58,
+    mix(baseRough, float(0.36).add(speck.mul(0.05)), wet.mul(0.85)),
+    0.28,
     0.98,
+  );
+  // Aggregate micro bump from finite-difference taps of the fine grain field.
+  const gDx = mx_noise_float(vec3(uvs.y.mul(41.0).add(0.6), 7.7, across.mul(41.0))).sub(grainFine);
+  const gDz = mx_noise_float(vec3(uvs.y.mul(41.0), 7.7, across.mul(41.0).add(0.6))).sub(grainFine);
+  const nW = normalize(
+    normalWorldGeometry.add(vec3(gDx.mul(0.22).add(fleck.mul(0.04)), 0.0, gDz.mul(0.22))),
+  );
+  mat.normalNode = transformNormalByViewMatrix(nW, cameraViewMatrix);
+  // Fresnel sheen: cool grazing sky tint, warming toward the sun reflection, strongest when damp.
+  const viewW = normalize(cameraPosition.sub(p));
+  const ndvW = clamp(dot(normalWorldGeometry, viewW), 0.0, 1.0);
+  const fresnel = pow(float(1.0).sub(ndvW), float(4.0));
+  const reflW = normalWorldGeometry.mul(dot(normalWorldGeometry, viewW).mul(2.0)).sub(viewW);
+  const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(8.0));
+  const sheenColor = mix(color(0x8fb2d0), color(0xffd3a6), sunFace.mul(0.55).add(wet.mul(0.35)));
+  mat.emissiveNode = sheenColor.mul(
+    fresnel.mul(wet.mul(0.22).add(0.05)).add(wet.mul(sunFace).mul(0.05)),
   );
   return mat;
 }
@@ -518,9 +741,12 @@ function laneOffsetTrack(target: number, latAbs: Node<'float'>, inner: number, o
   return float(1.0).sub(smoothstep(inner, outer, abs(latAbs.sub(target))));
 }
 
-/** Aged cream lane paint with scuffing, sparse chips and dirt contamination from UV and noise. */
+/**
+ * Aged cream lane paint: scuffed bead-filled paint, sparse chips, dirt contamination,
+ * a damp film with Fresnel sheen and micro bump from the chip field.
+ */
 export function createLanePaintMaterial(): MeshStandardNodeMaterial {
-  const mat = new MeshStandardNodeMaterial({ roughness: 0.62, metalness: 0.0 });
+  const mat = new MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0.0 });
   mat.name = 'lanePaint';
   const uvs = uv();
   // u runs across the paint stripe (0..1); v is the station in metres.
@@ -530,26 +756,55 @@ export function createLanePaintMaterial(): MeshStandardNodeMaterial {
   const scuff = mx_noise_float(vec3(along.mul(2.6), 3.1, across.mul(8.0)));
   const chips = mx_noise_float(vec3(along.mul(8.4), 8.3, across.mul(19.0)));
   const dirt = mx_noise_float(vec3(along.mul(0.42), 1.7, across.mul(2.4)));
+  const bead = mx_noise_float(vec3(along.mul(34.0), 9.3, across.mul(46.0)));
+  const beadSpark = smoothstep(0.6, 0.9, bead.mul(0.5).add(0.5));
   const wearEdge = smoothstep(0.55, 1.0, edge).mul(0.7);
-  const chip = smoothstep(0.44, 0.74, chips.add(scuff.mul(0.32)).add(dirt.mul(0.16)));
-  const cream = mix(color(0xe6dab8), color(0xcabb98), clamp(dirt.mul(0.28).add(0.45), 0.0, 1.0));
+  const chip = smoothstep(0.42, 0.74, chips.add(scuff.mul(0.34)).add(dirt.mul(0.16)));
+  const cream = mix(color(0xe8dcbc), color(0xcabb98), clamp(dirt.mul(0.28).add(0.45), 0.0, 1.0));
   const dirty = mix(cream, color(0x8f8168), clamp(dirt.mul(0.22).add(0.10), 0.0, 0.4));
   const scuffed = mix(dirty, color(0xb2a68c), wearEdge.mul(0.55));
-  mat.colorNode = mix(scuffed, color(0x2b2c2e), chip.mul(0.9));
+  const paintBase = mix(scuffed, color(0x2b2c2e), chip.mul(0.9)).add(
+    color(0xf4f0e2).mul(beadSpark.mul(0.07).mul(float(1.0).sub(chip))),
+  );
+  // Damp film on intact paint: chipped stone stays matte. Subtle darkening and gloss.
+  const wetNoise = mx_noise_float(vec3(along.mul(0.16), 5.2, across.mul(1.8)));
+  const wet = clamp(smoothstep(0.05, 0.55, wetNoise).mul(0.75).add(0.18), 0.0, 0.9).mul(
+    float(1.0).sub(chip.mul(0.7)),
+  );
+  mat.colorNode = mix(paintBase, paintBase.mul(0.82).add(color(0x101418).mul(0.1)), wet.mul(0.5));
   mat.roughnessNode = clamp(
-    float(0.58).add(chip.mul(0.22)).add(wearEdge.mul(0.08)).add(dirt.mul(0.04)),
-    0.45,
+    mix(
+      float(0.58).add(chip.mul(0.22)).add(wearEdge.mul(0.08)).add(dirt.mul(0.04)),
+      float(0.26),
+      wet.mul(0.8),
+    ),
+    0.22,
     0.95,
+  );
+  const bDx = mx_noise_float(vec3(along.mul(8.4).add(0.5), 8.3, across.mul(19.0))).sub(chips);
+  const bDz = mx_noise_float(vec3(along.mul(8.4), 8.3, across.mul(19.0).add(0.5))).sub(chips);
+  const nW = normalize(normalWorldGeometry.add(vec3(bDx.mul(0.07), 0.0, bDz.mul(0.07))));
+  mat.normalNode = transformNormalByViewMatrix(nW, cameraViewMatrix);
+  const p = positionWorld;
+  const viewW = normalize(cameraPosition.sub(p));
+  const ndv = clamp(dot(normalWorldGeometry, viewW), 0.0, 1.0);
+  const fresnel = pow(float(1.0).sub(ndv), float(4.0));
+  const reflW = normalWorldGeometry.mul(dot(normalWorldGeometry, viewW).mul(2.0)).sub(viewW);
+  const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(10.0));
+  const sheenColor = mix(color(0x9dbfd8), color(0xffd9b0), sunFace.mul(0.5));
+  mat.emissiveNode = sheenColor.mul(
+    fresnel.mul(wet.mul(0.24).add(0.04)).add(beadSpark.mul(wet).mul(0.03)),
   );
   return mat;
 }
 
 /**
- * Terrain detail over the vertex colour masks: world-space basalt grain, slope-aware rock
- * exposure, a wet dark shore band with low roughness and a bright slope-aware snow rim.
+ * Terrain detail over the vertex colour masks: layered basalt strata with ash partings,
+ * moss and ash patches, slope-aware rock exposure, damp low-ground patches, a wet dark
+ * shore band with low roughness, Fresnel wet sheen and a wind-drifted snow rim.
  */
 export function createTerrainMaterial(): MeshStandardNodeMaterial {
-  const mat = new MeshStandardNodeMaterial({ roughness: 0.96, metalness: 0.0 });
+  const mat = new MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.0 });
   mat.name = 'terrain';
   const p = positionWorld;
   const n = normalWorldGeometry;
@@ -559,38 +814,114 @@ export function createTerrainMaterial(): MeshStandardNodeMaterial {
   const strata = mx_noise_float(vec3(p.x.mul(0.42), p.y.mul(1.55), p.z.mul(0.42)));
   const grain = mx_noise_float(vec3(p.x.mul(2.4), p.y.mul(2.1), p.z.mul(2.4)));
   const fine = mx_noise_float(vec3(p.x.mul(9.0), p.y.mul(7.0), p.z.mul(9.0)));
-  const steep = smoothstep(0.88, 0.52, n.y);
-  const rockTone = mix(vec3(0.78, 0.8, 0.86), vec3(1.22, 1.2, 1.16), clamp(strata.mul(0.45).add(0.5), 0.0, 1.0));
+  const steep = float(1.0).sub(smoothstep(0.52, 0.88, n.y));
+
+  // Layered basalt strata: warped bands with thin dark seams and pale ash partings.
+  const bandWarp = p.y.mul(1.28).add(macro.mul(1.4)).add(strata.mul(0.9));
+  const bandFine = sin(bandWarp.mul(3.1)).mul(0.5).add(0.5);
+  const bandBroad = sin(bandWarp.mul(0.83).add(1.7)).mul(0.5).add(0.5);
+  const band = bandFine.mul(0.55).add(bandBroad.mul(0.45));
+  const bandSeam = float(1.0).sub(smoothstep(0.0, 0.16, abs(bandFine.sub(0.5)).mul(2.0)));
+  const basaltDark = vec3(0.022, 0.025, 0.031);
+  const basaltMid = vec3(0.068, 0.074, 0.088);
+  const ashTone = vec3(0.15, 0.145, 0.132);
+  const rockTone = mix(basaltDark, basaltMid, band).add(
+    ashTone.mul(clamp(strata.mul(0.35).add(0.15), 0.0, 0.4)),
+  );
+  const rockCol = mix(rockTone, basaltDark, bandSeam.mul(0.35));
+
+  // Flat ground fades between vertex biome tint and its own macro and grain variation.
   const flatTone = mix(
     vec3(0.86, 0.86, 0.82),
     vec3(1.12, 1.1, 1.04),
     clamp(macro.mul(0.4).add(grain.mul(0.22)).add(0.5), 0.0, 1.0),
   );
   const speckle = fine.mul(0.5).add(grain.mul(0.5));
-  let col = base.mul(mix(flatTone, rockTone, steep)).mul(speckle.mul(0.10).add(0.95));
-  // Exposed basalt on steep faces catches the light with cool grey streaks.
-  const rockMix = steep.mul(clamp(strata.mul(0.35).add(0.55), 0.0, 1.0)).mul(0.55);
-  col = mix(col, mix(vec3(0.025, 0.028, 0.034), vec3(0.07, 0.074, 0.085), clamp(speckle.mul(0.4).add(0.5), 0.0, 1.0)), rockMix);
-  // Wet dark band at the waterline, low roughness so it picks up a damp sheen.
+  let col = base.mul(mix(flatTone, vec3(1.0, 1.0, 1.0), steep)).mul(speckle.mul(0.1).add(0.95));
+
+  // Moss and low vegetation patches on flatter, low, dry ground.
+  const mossNoise = mx_noise_float(vec3(p.x.mul(0.21), 6.3, p.z.mul(0.21)));
+  const mossFine = mx_noise_float(vec3(p.x.mul(1.1), 3.4, p.z.mul(1.1)));
+  const mossMask = smoothstep(0.08, 0.58, mossNoise.add(macro.mul(0.35)).add(mossFine.mul(0.18)))
+    .mul(smoothstep(0.58, 0.86, n.y))
+    .mul(float(1.0).sub(smoothstep(16.0, 36.0, h)))
+    .mul(smoothstep(0.3, 1.1, h));
+  const mossCol = mix(
+    vec3(0.045, 0.058, 0.028),
+    vec3(0.10, 0.12, 0.048),
+    clamp(mossFine.mul(0.5).add(0.5), 0.0, 1.0),
+  );
+  col = mix(col, mossCol, mossMask.mul(0.62));
+
+  // Ash drifts and dusty rockfall on flatter shelves below the snow line.
+  const ashNoise = mx_noise_float(vec3(p.x.mul(0.33), 2.2, p.y.mul(0.9).add(p.z.mul(0.33))));
+  const ashMask = smoothstep(0.3, 0.72, ashNoise.add(macro.mul(0.25)))
+    .mul(smoothstep(0.42, 0.75, n.y))
+    .mul(float(1.0).sub(smoothstep(44.0, 64.0, h)))
+    .mul(smoothstep(0.6, 2.5, h));
+  col = mix(col, vec3(0.13, 0.125, 0.12).mul(speckle.mul(0.2).add(0.9)), ashMask.mul(0.36));
+
+  // Exposed basalt on steep faces with cool grey banding and fine grain.
+  const rockMix = steep.mul(clamp(strata.mul(0.35).add(0.55), 0.0, 1.0)).mul(0.62);
+  col = mix(col, rockCol.mul(speckle.mul(0.25).add(0.85)), rockMix);
+
+  // Wet dark band at the waterline plus scattered damp patches on low flat ground.
+  const wetNoise = mx_noise_float(vec3(p.x.mul(0.9), 5.5, p.z.mul(0.9)));
   const wet = float(1.0).sub(smoothstep(0.02, 0.5, h));
-  col = mix(col, col.mul(vec3(0.52, 0.58, 0.66)).add(vec3(0.006, 0.009, 0.012)), wet.mul(0.85));
-  // Snow rim: height and slope aware, slightly cool in shadow, bright on flatter ledges.
+  const dampPatch = smoothstep(0.43, 0.72, wetNoise)
+    .mul(float(1.0).sub(steep))
+    .mul(float(1.0).sub(smoothstep(18.0, 30.0, h)))
+    .mul(0.35);
+  col = mix(col, col.mul(vec3(0.48, 0.55, 0.64)).add(vec3(0.005, 0.008, 0.012)), wet.mul(0.88));
+  col = mix(col, col.mul(vec3(0.72, 0.76, 0.8)), dampPatch);
+
+  // Snow rim: height and slope aware with wind drift and bright flat ledges.
   const snowNoise = mx_noise_float(vec3(p.x.mul(0.075), 4.1, p.z.mul(0.075)));
-  const snow = smoothstep(50.0, 76.0, h.add(snowNoise.mul(8.0))).mul(smoothstep(0.32, 0.72, n.y));
+  const snowDrift = mx_noise_float(vec3(p.x.mul(0.55), 7.7, p.z.mul(0.55)));
+  const snowLine = h.add(snowNoise.mul(9.0)).add(n.y.mul(5.0));
+  const snow = smoothstep(49.0, 76.0, snowLine).mul(
+    smoothstep(0.3, 0.68, n.y.add(snowDrift.mul(0.08))),
+  );
   const snowTone = mix(
-    vec3(0.66, 0.72, 0.83),
-    vec3(0.93, 0.95, 0.99),
+    vec3(0.62, 0.69, 0.82),
+    vec3(0.94, 0.96, 1.0),
     clamp(grain.mul(0.25).add(speckle.mul(0.25)).add(0.6), 0.0, 1.0),
   );
-  col = mix(col, snowTone, snow);
+  const snowCol = snowTone.add(vec3(0.9, 0.93, 1.0).mul(snowDrift.abs().mul(0.08)));
+  col = mix(col, snowCol, snow);
   mat.colorNode = col;
-  const rough = mix(float(0.93), float(0.85), steep).add(grain.mul(0.03));
-  const roughWet = mix(rough, float(0.36), wet.mul(0.8));
-  mat.roughnessNode = clamp(mix(roughWet, float(0.72), snow), 0.3, 0.98);
+
+  const roughBase = mix(float(0.93), float(0.86), steep)
+    .add(grain.mul(0.03))
+    .add(strata.mul(0.015));
+  const roughWet = mix(roughBase, float(0.32), wet.mul(0.85));
+  const roughDamp = mix(roughWet, float(0.52), dampPatch);
+  mat.roughnessNode = clamp(
+    mix(roughDamp, float(0.72).add(snowDrift.abs().mul(0.05)), snow),
+    0.26,
+    0.98,
+  );
+  // Subtle terrain relief from the strata gradient.
+  const eDx = mx_noise_float(vec3(p.x.mul(0.42).add(0.5), p.y.mul(1.55), p.z.mul(0.42))).sub(strata);
+  const eDz = mx_noise_float(vec3(p.x.mul(0.42), p.y.mul(1.55), p.z.mul(0.42).add(0.5))).sub(strata);
+  const nW = normalize(n.add(vec3(eDx.mul(0.22), 0.0, eDz.mul(0.22))));
+  mat.normalNode = transformNormalByViewMatrix(nW, cameraViewMatrix);
+  // Wet shore and damp ground pick up a grazing Fresnel sky sheen.
+  const viewW = normalize(cameraPosition.sub(p));
+  const ndv = clamp(dot(n, viewW), 0.0, 1.0);
+  const fresnel = pow(float(1.0).sub(ndv), float(4.0));
+  const reflW = n.mul(dot(n, viewW).mul(2.0)).sub(viewW);
+  const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(8.0));
+  mat.emissiveNode = mix(color(0x8fb6d2), color(0xffd6aa), sunFace.mul(0.5)).mul(
+    fresnel.mul(wet.mul(0.28).add(dampPatch.mul(0.18))),
+  );
   return mat;
 }
 
-/** Flat-shaded basalt boulders: strata, lichen and dusty top faces; instance colour tints each rock. */
+/**
+ * Flat-shaded basalt boulders: banded strata, dark fractures, lichen, dusty top faces,
+ * a wet lower band near the waterline and a Fresnel damp sheen. Instance colour tints each rock.
+ */
 export function createRockMaterial(): MeshStandardNodeMaterial {
   const mat = new MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0.05, flatShading: true });
   mat.name = 'rock';
@@ -600,75 +931,173 @@ export function createRockMaterial(): MeshStandardNodeMaterial {
   const grain = mx_noise_float(vec3(p.x.mul(3.6), p.y.mul(2.8), p.z.mul(3.6)));
   const strata = mx_noise_float(vec3(p.x.mul(1.15), p.y.mul(4.4), p.z.mul(1.15)));
   const topness = clamp(n.y.mul(0.5).add(0.5), 0.0, 1.0);
+  const band = sin(p.y.mul(2.7).add(strata.mul(1.8)).add(macro.mul(0.9))).mul(0.5).add(0.5);
+  const crackNoise = mx_noise_float(vec3(p.x.mul(1.9), p.y.mul(1.7), p.z.mul(1.9)));
+  const crack = float(1.0).sub(smoothstep(0.0, 0.13, abs(crackNoise)));
   const tone = clamp(macro.mul(0.3).add(grain.mul(0.25)).add(strata.mul(0.2)).add(0.5), 0.0, 1.0);
-  let col = mix(vec3(0.34, 0.36, 0.42), vec3(0.78, 0.8, 0.86), tone);
+  let col = mix(vec3(0.30, 0.32, 0.38), vec3(0.8, 0.82, 0.88), tone);
+  // Pale ash-ochre strata bands and dark fracture veins break up the basalt.
+  col = mix(col, vec3(0.62, 0.58, 0.48), smoothstep(0.56, 0.88, band).mul(0.16));
+  col = col.mul(float(1.0).sub(crack.mul(0.26)));
   col = mix(col, vec3(0.52, 0.49, 0.44), topness.mul(0.22).mul(clamp(macro.mul(0.4).add(0.5), 0.0, 1.0)));
   const lichenNoise = mx_noise_float(vec3(p.x.mul(1.7), p.y.mul(1.5), p.z.mul(1.7)));
   const lichen = smoothstep(0.32, 0.58, lichenNoise).mul(topness);
-  col = mix(col, vec3(0.58, 0.62, 0.46), lichen.mul(0.16));
+  col = mix(col, vec3(0.58, 0.62, 0.46), lichen.mul(0.2));
+  // Wet band at the waterline and in low stone: darker and much glossier.
+  const wet = float(1.0).sub(smoothstep(0.04, 0.48, p.y.add(macro.mul(0.1))));
+  col = mix(col, col.mul(vec3(0.56, 0.62, 0.68)).add(vec3(0.02, 0.024, 0.03)), wet.mul(0.8));
   mat.colorNode = col;
   mat.roughnessNode = clamp(
-    float(0.86).add(grain.mul(0.07)).add(strata.mul(0.04)).sub(topness.mul(0.05)),
-    0.68,
+    mix(
+      float(0.86).add(grain.mul(0.07)).add(strata.mul(0.04)).sub(topness.mul(0.05)),
+      float(0.34),
+      wet.mul(0.82),
+    ),
+    0.3,
     0.98,
   );
+  const viewW = normalize(cameraPosition.sub(p));
+  const ndv = clamp(dot(n, viewW), 0.0, 1.0);
+  const fresnel = pow(float(1.0).sub(ndv), float(4.0));
+  const reflW = n.mul(dot(n, viewW).mul(2.0)).sub(viewW);
+  const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(8.0));
+  mat.emissiveNode = mix(color(0x8fb6d2), color(0xffd6aa), sunFace.mul(0.5))
+    .mul(fresnel.mul(wet.mul(0.26)))
+    .mul(float(1.0).sub(crack.mul(0.4)));
   return mat;
 }
 
-/** Dry tussock clumps: darker at the base, lighter golden tips, noise streak variation. */
+/**
+ * Dry tussock clumps: dark olive core, golden dry tips, blade and patch variation, a soft
+ * backlit Fresnel rim and vertex-stage wind sway driven by world position, height and time.
+ */
 export function createTussockMaterial(): MeshStandardNodeMaterial {
   const mat = new MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0.0 });
   mat.name = 'tussock';
   const p = positionWorld;
   const l = positionLocal;
-  const height = clamp(l.y.div(0.58), 0.0, 1.0);
+  // Raw geometry height (0..0.58 before instance scale) gives a stable blade gradient.
+  const bladeHeight = clamp(varying(positionGeometry.y).div(0.58), 0.0, 1.0);
   const blades = mx_noise_float(vec3(l.x.mul(13.0), l.y.mul(4.0), l.z.mul(13.0)));
+  const bladeFine = mx_noise_float(vec3(l.x.mul(31.0), l.y.mul(14.0), l.z.mul(31.0)));
   const patch = mx_noise_float(vec3(p.x.mul(0.9), 2.1, p.z.mul(0.9)));
-  const tip = smoothstep(0.35, 1.0, height.add(blades.mul(0.18)));
-  let col = mix(vec3(0.38, 0.38, 0.16), vec3(0.94, 0.86, 0.42), tip).mul(patch.mul(0.16).add(0.92));
-  col = mix(col, vec3(0.52, 0.58, 0.27), smoothstep(0.1, 0.5, patch).mul(0.25));
+  const dry = mx_noise_float(vec3(p.x.mul(2.3), 7.3, p.z.mul(2.3)));
+  const tip = smoothstep(0.32, 1.0, bladeHeight.add(blades.mul(0.18)));
+  const core = float(1.0).sub(smoothstep(0.18, 0.72, bladeHeight));
+  let col = mix(vec3(0.24, 0.25, 0.12), vec3(0.38, 0.38, 0.16), bladeHeight);
+  col = mix(col, vec3(0.46, 0.52, 0.24), core.mul(0.4));
+  col = mix(
+    col,
+    mix(vec3(0.78, 0.7, 0.34), vec3(1.0, 0.9, 0.5), clamp(dry.mul(0.5).add(0.5), 0.0, 1.0)),
+    tip,
+  );
+  col = col
+    .mul(patch.mul(0.16).add(0.92))
+    .mul(blades.mul(0.08).add(1.0))
+    .mul(float(1.0).sub(bladeFine.mul(0.05)));
+  col = mix(col, vec3(0.52, 0.58, 0.27), smoothstep(0.1, 0.5, patch).mul(0.22));
   mat.colorNode = col;
-  mat.roughnessNode = clamp(float(0.92).add(blades.mul(0.05)).add(tip.mul(0.02)), 0.82, 0.99);
+  mat.roughnessNode = clamp(
+    float(0.92).add(blades.mul(0.05)).add(tip.mul(0.02)).sub(core.mul(0.04)),
+    0.8,
+    0.99,
+  );
+  const viewW = normalize(cameraPosition.sub(p));
+  const fresnel = pow(float(1.0).sub(clamp(abs(dot(normalWorldGeometry, viewW)), 0.0, 1.0)), float(3.0));
+  mat.emissiveNode = color(0xc8dc96).mul(fresnel.mul(tip.mul(0.08).add(0.03)));
+  // Wind: gusts travel across the world XZ plane and bend the upper blades most.
+  const windPhase = l.x.mul(0.42).add(l.z.mul(0.31));
+  const sway = sin(time.mul(1.7).add(windPhase)).mul(0.65)
+    .add(sin(time.mul(3.1).add(windPhase.mul(2.3)).add(positionGeometry.y.mul(6.0))).mul(0.35));
+  const heightFactor = smoothstep(0.03, 0.58, positionGeometry.y);
+  const bend = heightFactor.mul(sway).mul(0.06);
+  const side = cos(time.mul(1.3).add(windPhase.mul(0.7))).mul(0.02).mul(heightFactor);
+  mat.positionNode = positionLocal.add(
+    vec3(bend.mul(0.74), bend.mul(-0.16), bend.mul(0.67).add(side)),
+  );
   return mat;
 }
 
-/** Pine trunk bark and needle clumps: noise grain plus a height gradient on each tree. */
+/**
+ * Pine trunk bark and needle clumps: furrowed bark, moss at the base, sunlit needle pads,
+ * Fresnel rim, micro normal relief and vertex-stage wind sway on both trunk and foliage.
+ */
 export function createPineMaterials(): { trunk: MeshStandardNodeMaterial; foliage: MeshStandardNodeMaterial } {
   const trunk = new MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0.0 });
   trunk.name = 'pineTrunk';
   {
     const p = positionWorld;
     const l = positionLocal;
+    const rawHeight = varying(positionGeometry.y);
     const bark = mx_noise_float(vec3(l.x.mul(14.0), l.y.mul(3.2), l.z.mul(14.0)));
+    const furrow = mx_noise_float(vec3(l.x.mul(28.0), l.y.mul(5.5).add(bark.mul(0.8)), l.z.mul(28.0)));
     const knot = mx_noise_float(vec3(p.x.mul(2.1), p.y.mul(1.4), p.z.mul(2.1)));
-    trunk.colorNode = mix(
-      color(0x2a1f17),
-      color(0x4a3a2a),
-      clamp(knot.mul(0.3).add(bark.mul(0.22)).add(0.5), 0.0, 1.0),
+    const moss = float(1.0).sub(smoothstep(0.15, 0.9, rawHeight)).mul(smoothstep(0.1, 0.55, knot));
+    const barkTone = clamp(knot.mul(0.28).add(bark.mul(0.22)).add(furrow.mul(0.16)).add(0.52), 0.0, 1.0);
+    let col = mix(color(0x241a12), color(0x584330), barkTone);
+    col = mix(col, color(0x3b4a2b), moss.mul(0.38));
+    col = col.mul(furrow.mul(0.08).add(0.94));
+    trunk.colorNode = col;
+    trunk.roughnessNode = clamp(
+      float(0.92).add(bark.mul(0.05)).add(furrow.mul(0.03)).sub(moss.mul(0.08)),
+      0.82,
+      0.99,
     );
-    trunk.roughnessNode = clamp(float(0.93).add(bark.mul(0.05)), 0.85, 0.99);
+    const nW = normalWorldGeometry;
+    const viewW = normalize(cameraPosition.sub(p));
+    const fresnel = pow(float(1.0).sub(clamp(abs(dot(nW, viewW)), 0.0, 1.0)), float(3.0));
+    trunk.emissiveNode = color(0x8fa4b8).mul(fresnel.mul(0.05).add(moss.mul(0.03)));
+    // Subtle trunk sway near the crown.
+    const phase = l.x.mul(0.24).add(l.z.mul(0.2));
+    const trunkSway = smoothstep(0.15, 2.6, positionGeometry.y)
+      .mul(sin(time.mul(1.15).add(phase)).mul(0.018));
+    trunk.positionNode = positionLocal.add(vec3(trunkSway.mul(0.74), 0.0, trunkSway.mul(0.67)));
   }
   const foliage = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.0 });
   foliage.name = 'pineFoliage';
   {
     const p = positionWorld;
     const l = positionLocal;
+    const rawHeight = varying(positionGeometry.y);
     const clump = mx_noise_float(vec3(l.x.mul(4.2), l.y.mul(1.6), l.z.mul(4.2)));
     const needle = mx_noise_float(vec3(p.x.mul(2.7), p.y.mul(3.4), p.z.mul(2.7)));
-    const high = smoothstep(2.0, 6.2, l.y);
+    const needleFine = mx_noise_float(vec3(p.x.mul(8.5), p.y.mul(9.5), p.z.mul(8.5)));
+    const high = smoothstep(2.0, 6.2, rawHeight);
     const shade = clamp(clump.mul(0.3).add(needle.mul(0.24)).add(high.mul(0.18)).add(0.5), 0.0, 1.0);
-    let col = mix(color(0x14271c), color(0x294433), shade);
-    col = mix(col, color(0x3d5135), clamp(high.mul(0.35).add(clump.mul(0.15)), 0.0, 0.6));
+    const nW = normalWorldGeometry;
+    const viewW = normalize(cameraPosition.sub(p));
+    const sunFace = max(dot(nW, sunDirectionNode()), 0.0);
+    const fresnel = pow(float(1.0).sub(clamp(abs(dot(nW, viewW)), 0.0, 1.0)), float(3.2));
+    let col = mix(color(0x10241a), color(0x294433), shade.add(sunFace.mul(0.14)));
+    col = mix(col, color(0x3d5135), clamp(high.mul(0.38).add(clump.mul(0.18)).add(sunFace.mul(0.14)), 0.0, 0.7));
+    col = col.mul(float(1.0).sub(needleFine.mul(0.07))).add(color(0x7d9a62).mul(sunFace.mul(high).mul(0.16)));
+    col = mix(col, color(0x86a5a0), fresnel.mul(0.2));
     foliage.colorNode = col;
-    foliage.roughnessNode = clamp(float(0.9).add(needle.mul(0.05)), 0.82, 0.98);
+    foliage.roughnessNode = clamp(
+      float(0.9).add(needle.mul(0.05)).sub(sunFace.mul(0.03)),
+      0.82,
+      0.98,
+    );
+    foliage.emissiveNode = mix(color(0x9db9a0), color(0xd6e3b0), sunFace).mul(
+      fresnel.mul(0.08).add(sunFace.mul(high).mul(0.03)),
+    );
+    // Foliage sway: upper cones bend with traveling gusts and flutter at finer frequencies.
+    const phase = l.x.mul(0.33).add(l.z.mul(0.27));
+    const heightFactor = smoothstep(1.7, 6.6, positionGeometry.y);
+    const bendFactor = heightFactor.mul(heightFactor);
+    const sway = sin(time.mul(1.15).add(phase)).mul(0.7)
+      .add(sin(time.mul(2.35).add(phase.mul(2.1))).mul(0.3));
+    const flutter = sin(time.mul(4.4).add(positionGeometry.y.mul(2.2)).add(l.x.mul(1.9))).mul(0.045);
+    const amp = bendFactor.mul(sway.mul(0.15).add(flutter));
+    foliage.positionNode = positionLocal.add(vec3(amp.mul(0.78), amp.mul(-0.04), amp.mul(0.62)));
   }
   return { trunk, foliage };
 }
 
 /**
- * Poured causeway concrete: mottled base, pitting, vertical stains, formwork seams on
- * vertical faces, an algae and wet band at the waterline on the piers and a damp base
- * band on the causeway kerbs.
+ * Poured causeway concrete: mottled base, aggregate flecks, pitting, vertical stains,
+ * efflorescence, formwork seams on vertical faces, an algae and wet band at the waterline
+ * on the piers, a damp base band on the causeway kerbs, micro bump and Fresnel wet sheen.
  */
 export function createConcreteMaterial(): MeshStandardNodeMaterial {
   const mat = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0.0 });
@@ -680,6 +1109,9 @@ export function createConcreteMaterial(): MeshStandardNodeMaterial {
   const pit = mx_noise_float(vec3(p.x.mul(8.0), p.y.mul(8.0), p.z.mul(8.0)));
   const pitFine = mx_noise_float(vec3(p.x.mul(19.0), p.y.mul(19.0), p.z.mul(19.0)));
   const streak = mx_noise_float(vec3(p.x.mul(0.85), p.y.mul(0.11), p.z.mul(0.85)));
+  const aggregate = mx_noise_float(vec3(p.x.mul(6.2), p.y.mul(6.2), p.z.mul(6.2)));
+  const crackNoise = mx_noise_float(vec3(p.x.mul(0.62), p.y.mul(0.44), p.z.mul(0.62)));
+  const crack = float(1.0).sub(smoothstep(0.0, 0.1, abs(crackNoise)));
   const base = mix(
     color(0x6c6a63),
     color(0x8f8c82),
@@ -687,8 +1119,13 @@ export function createConcreteMaterial(): MeshStandardNodeMaterial {
   );
   const pitMask = smoothstep(0.34, 0.7, pitFine.add(pit.mul(0.45)));
   const stainMask = smoothstep(0.08, 0.62, streak.add(mottle.mul(0.28)));
-  let col = mix(base, color(0x3d3d39), pitMask.mul(0.5));
+  let col = base.mul(aggregate.mul(0.07).add(0.96));
+  col = mix(col, color(0x3d3d39), pitMask.mul(0.5));
   col = mix(col, color(0x5a574f), stainMask.mul(0.42));
+  // Efflorescence: pale chalky salt blooms in roughly vertical streaks.
+  const bloom = smoothstep(0.5, 0.82, streak.add(mottle.mul(0.35)).sub(pitFine.mul(0.22)));
+  col = mix(col, color(0xb9b3a4), bloom.mul(0.26));
+  col = col.mul(float(1.0).sub(crack.mul(0.3)));
   // Formwork seams on vertical faces only, so horizontal tops do not get a solid tint.
   const vertical = float(1.0).sub(smoothstep(0.55, 0.85, abs(n.y)));
   const seamY = smoothstep(0.482, 0.496, abs(fract(p.y.mul(0.72)).sub(0.5)));
@@ -706,11 +1143,31 @@ export function createConcreteMaterial(): MeshStandardNodeMaterial {
   // Kerbs sit above the waterline on the deck, so give their base a damp, slightly mossy band.
   const kerbDamp = smoothstep(2.52, 2.63, p.y).mul(float(1.0).sub(smoothstep(2.65, 2.9, p.y)));
   col = mix(col, color(0x39423a), kerbDamp.mul(0.5));
+  const damp = clamp(wet.mul(0.85).add(kerbDamp.mul(0.7)).add(bloom.mul(0.12)), 0.0, 1.0);
   mat.colorNode = col;
   mat.roughnessNode = clamp(
-    float(0.88).add(macro.mul(0.05)).add(pitMask.mul(0.06)).sub(wet.mul(0.36)).sub(kerbDamp.mul(0.2)),
-    0.38,
+    float(0.88)
+      .add(macro.mul(0.05))
+      .add(pitMask.mul(0.06))
+      .add(aggregate.mul(0.03))
+      .sub(wet.mul(0.38))
+      .sub(kerbDamp.mul(0.22)),
+    0.34,
     0.98,
+  );
+  // Concrete micro bump from the pit field.
+  const pDx = mx_noise_float(vec3(p.x.mul(19.0).add(0.5), p.y.mul(19.0), p.z.mul(19.0))).sub(pitFine);
+  const pDz = mx_noise_float(vec3(p.x.mul(19.0), p.y.mul(19.0), p.z.mul(19.0).add(0.5))).sub(pitFine);
+  const nW = normalize(n.add(vec3(pDx.mul(0.16), 0.0, pDz.mul(0.16))));
+  mat.normalNode = transformNormalByViewMatrix(nW, cameraViewMatrix);
+  // Fresnel sheen on wet and damp concrete, cooling on the normal and warming toward sun.
+  const viewW = normalize(cameraPosition.sub(p));
+  const ndv = clamp(dot(n, viewW), 0.0, 1.0);
+  const fresnel = pow(float(1.0).sub(ndv), float(4.0));
+  const reflW = n.mul(dot(n, viewW).mul(2.0)).sub(viewW);
+  const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(8.0));
+  mat.emissiveNode = mix(color(0x8fb6d2), color(0xffd6aa), sunFace.mul(0.5)).mul(
+    fresnel.mul(damp.mul(0.24)),
   );
   return mat;
 }

@@ -55,7 +55,7 @@ test('stationPose returns all contract fields with valid biome masks', () => {
   }
 });
 
-test('causeway sits around station 500..850 and crosses water at fixed level', () => {
+test('causeway sits around station 499..827 and crosses water at fixed level', () => {
   assert.ok(CAUSEWAY_START >= 470 && CAUSEWAY_START <= 530, `causeway start ${CAUSEWAY_START}`);
   assert.ok(CAUSEWAY_END >= 820 && CAUSEWAY_END <= 880, `causeway end ${CAUSEWAY_END}`);
   assert.ok(CAUSEWAY_WATER_START > CAUSEWAY_START && CAUSEWAY_WATER_END < CAUSEWAY_END);

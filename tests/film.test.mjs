@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  captureAspect,
   DEFAULT_EXPOSURE_STOPS,
   MAX_EXPOSURE_STOP,
   MIN_EXPOSURE_STOP,
@@ -50,6 +51,14 @@ test('resolveCaptureSize falls back to the drawing buffer and accepts overrides'
   assert.deepEqual(resolveCaptureSize(1600, 900, Number.NaN, Number.POSITIVE_INFINITY), { width: 1600, height: 900 });
   assert.deepEqual(resolveCaptureSize(0, Number.NaN), { width: 1, height: 1 });
   assert.deepEqual(resolveCaptureSize(1600, 900, 640), { width: 640, height: 900 });
+});
+
+test('captureAspect matches overridden dimensions and guards invalid sizes', () => {
+  assert.equal(captureAspect(1600, 900), 1600 / 900);
+  assert.equal(captureAspect(800, 800), 1);
+  assert.equal(captureAspect(1000, 500), 2);
+  assert.equal(captureAspect(0, 900), 1 / 900);
+  assert.equal(captureAspect(1600, Number.NaN), 1600);
 });
 
 test('film file names label stops safely and keep the prefix and stamp', () => {
