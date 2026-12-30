@@ -367,4 +367,28 @@ Never use `pkill -f` with a command that matches your own shell. Kill only your 
 
 **Step 1 fixed comparison state:** cameras Chase (`s=545, v=24, cruise`), Cinema (`s=620`), Driver (`s=660`), Drone (`s=430`). Paused simulation, hidden pause overlay, `setQuality('high')` reset, internal scale locked to 1.0 at 1600x900 and 2560x1440. Baseline images live outside the repo under `/home/zen/toDelete/vespera-step1/`.
 
-**Step 1 result (2026-12-30):** completed baseline cleanup, awaiting user approval before Step 2. Depth of field is disabled in all cameras after user feedback ("why is it so blurry remove that asap"), so the pipeline always uses the sharp no-DOF path. Compact HUD reduces panel area from 24.04% to 9.18% at 1280x720, 15.38% to 5.87% at 1600x900, and 6.01% to 2.29% at 2560x1440. Added `scripts/capture-look.py` and `scripts/benchmark-look.py`, updated DOF checks and tests. All unit tests and all browser checks pass.
+**Step 1 result (2026-12-30):** completed baseline cleanup and approved by the user on 2026-12-30. Depth of field is disabled in all cameras after user feedback ("why is it so blurry remove that asap"), so the pipeline always uses the sharp no-DOF path. Compact HUD reduces panel area from 24.04% to 9.18% at 1280x720, 15.38% to 5.87% at 1600x900, and 6.01% to 2.29% at 2560x1440. Added `scripts/capture-look.py` and `scripts/benchmark-look.py`, updated DOF checks and tests. All unit tests and all browser checks pass.
+
+**Step 2 authorization (2026-12-30, user direction):**
+
+- Target visual fidelity is modern AAA driving simulators such as Forza Horizon, while keeping Vespera's original identity, assets, and world design. The baseline still reads as cartoonish/procedural and that is unacceptable.
+- Prioritize substantial visual improvements over incremental shader adjustments.
+- Authorized implementation scope: HDR environment lighting, tone mapping and exposure, physically believable automotive materials and reflection techniques. Research may cover later milestones, but no Steps 3 to 8 implementation in Step 2.
+- Investigate causes of the cartoonish look: geometry quality, artificial lighting, uniform materials, unrealistic vegetation, terrain composition, inaccurate reflections.
+- Do not use extra post effects, higher saturation, bloom, excessive fog, or sharpening as substitutes for realism. Use real automotive and landscape photography as the primary visual reference. Keep DOF disabled.
+- Performance: willing to trade some of the current ~125 FPS real-display result for substantially better graphics, while maintaining a practical 60 FPS gameplay target at 1440p on the RTX 4060 Laptop 8 GB.
+- CC0/CC-BY assets allowed; log source and licence in `ASSETS.md`; no game rips, no brand logos. No new post nodes in this step.
+
+**Workstream ownership for Step 2 (2026-12-30):**
+
+| Workstream | Owned files | Branch |
+|---|---|---|
+| HDR environment and tone mapping | `src/render/environment.ts`, new `src/render/hdri.ts`, `src/render/renderer.ts`, `src/render/passes.ts`, `src/world/sky.ts`, `src/main.ts`, `public/assets/sky/`, `tests/world.test.mjs` | `step2/hdr` |
+| Automotive materials and reflections | `src/render/materials.ts`, `tests/material-lookdev.test.mjs`, glass material assertions in `tests/vehicle.test.mjs` | `step2/materials` |
+| QA, GPU profiling and verification | `scripts/capture-look.py`, `scripts/benchmark-look.py`, `scripts/verify-browser.py`, new `scripts/*.py` | `step2/qa` |
+| Diagnostics and asset research | read-only reports and reference photos under `~/toDelete/vespera-step2/` | none |
+| Lead architect | `WORKORDER.md`, `README.md`, `ASSETS.md`, `screenshots/`, integration, vision review, final commit | `slice/m0-m2` |
+
+**Step 2 comparison baseline:** locked Step 1 build `7758c0f`, same fixed spots and locked internal resolution as Step 1. Baseline captures and perf live under `/home/zen/toDelete/vespera-step2/`. Visual comparison must include the 7 target references and real automotive/landscape photography, not only tests or FPS.
+
+**Archival status (2026-12-30):** development was suspended by the user during Step 2. No further implementation was performed. The Step 1 approved build remains on `slice/m0-m2` at `7758c0f` plus an archival documentation commit. Paused Step 2 WIP was committed on unmerged branches `step2/hdr` (`2ff9961`), `step2/materials` (`5943730`), and `step2/qa` (`6052b2b`), and all branches were pushed to GitHub. See `PROJECT-HANDOFF.md` for architecture, verification evidence, backup/restoration details, and remaining milestones.

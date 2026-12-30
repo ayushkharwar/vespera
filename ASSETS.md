@@ -6,7 +6,13 @@ Current procedural assets (terrain, road, water, vegetation, sky, smoke, fractur
 
 ## External assets
 
-No external assets are used yet. Step 1 of the 2026-12-30 look overhaul adds no third-party files.
+No external assets are used on `slice/m0-m2`. Step 1 of the 2026-12-30 look overhaul adds no third-party files.
+
+The unmerged WIP branch `step2/hdr` (paused for archival) includes one CC0 external asset, not present on `slice/m0-m2`. Its licence metadata is recorded here and in a sidecar file on that branch:
+
+| Asset | Source URL | Author | Licence | Used in |
+|---|---|---|---|---|
+| Kloofendal 48d Partly Cloudy (Pure Sky), 2K `.hdr`, 2048x1024, 5,451,493 bytes | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | Greg Zaal (original), Jarod Guest (sky edits) | CC0 1.0 Universal | Unmerged branch `step2/hdr` only: `public/assets/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr`, sidecar `kloofendal_48d_partly_cloudy_puresky_LICENSE.txt`; loaded by `src/render/hdri.ts` in the WIP draft |
 
 | Asset | Source URL | Author | Licence | Used in |
 |---|---|---|---|---|

@@ -4,6 +4,34 @@ Vespera is an original scenic driving demo. This repository holds the M0 to M3 c
 
 **Fan-made, non-commercial. Not affiliated with Pagani.** All geometry, terrain, shaders, and code are original. No official models, photos, badges, logos, paints, or trade dress are used.
 
+## Project status (archived 2026-12-30)
+
+Vespera development is suspended for archival. No more features are planned.
+
+**Step 1 is approved and complete** on `slice/m0-m2` at commit `7758c0f`. It disables depth of field in all cameras, compacts the HUD, and adds look capture and benchmark scripts. The code builds, passes 67/67 unit tests, and passes 17/17 browser checks.
+
+**Step 2 (HDRI lighting, automotive materials, QA, research) is paused mid-work.** Its partial changes are preserved on three unmerged WIP branches, based on `7758c0f`. None is approved or integrated:
+
+- `step2/hdr` at `2ff9961`: HDRI draft with AgX and a CC0 Poly Haven sky asset. Never built or tested.
+- `step2/materials` at `5943730`: automotive material draft. Build and 68 tests passed on the branch. No benchmark or vision review.
+- `step2/qa` at `6052b2b`: profiling and HDR verification checks. Needs integrated HDR state fields to pass.
+
+Development branches and the archival docs are pushed to GitHub. See [PROJECT-HANDOFF.md](PROJECT-HANDOFF.md) for architecture, benchmark evidence, known limitations, asset licences, backup details, and full restoration steps.
+
+### Resume commands
+
+```sh
+git clone https://github.com/ayushkharwar/vespera.git
+cd vespera
+git checkout slice/m0-m2
+npm ci --include=dev
+npm run build
+npm test
+npm run verify:browser
+```
+
+Run `npm run dev` for `http://127.0.0.1:5173`, then `sh scripts/launch-vespera-rtx.sh` on an X11 display. Evidence paths, backup archive details, and remaining Steps 2 to 8 live in `PROJECT-HANDOFF.md`.
+
 ## Commands
 
 ```sh
