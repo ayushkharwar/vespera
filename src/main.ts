@@ -5,6 +5,7 @@ import { Input } from './core/input';
 import {
   DynamicResolution,
   QUALITY_BUDGETS,
+  cameraDepthOfFieldStrength,
   detectQualityTier,
   effectivePixelRatio,
   isQualityTier,
@@ -213,8 +214,6 @@ async function boot(): Promise<void> {
   const input = new Input();
   const driveInput = createEmptyInput();
   const passes = new RenderPasses(bundle.renderer, scene, camera, sky);
-  const dofForQuality = (tier: QualityTier): number | boolean => (tier === 'low' ? false : tier === 'medium' ? 0.65 : 1);
-  passes.setDepthOfField(dofForQuality(quality.tier));
 
   const camPos = new Vector3();
   const camLook = new Vector3();
@@ -227,6 +226,12 @@ async function boot(): Promise<void> {
   let cameraPreset = CameraPreset.Chase;
   let snapCamera = true;
   let frameEmaMs = 16.7;
+
+  function applyDepthOfField(): void {
+    passes.setDepthOfField(cameraDepthOfFieldStrength(cameraPreset, quality.tier));
+  }
+
+  applyDepthOfField();
 
   let dynamicResolution = new DynamicResolution({
     minScale: quality.minScale,
@@ -288,7 +293,7 @@ async function boot(): Promise<void> {
     sky.setShadowMapSize(quality.shadowMapSize);
     shadowMapSize = sky.sun.shadow.mapSize.x;
     scatter.applyBudget(quality.tier);
-    passes.setDepthOfField(dofForQuality(quality.tier));
+    applyDepthOfField();
     applyRenderSize(true);
     hud.setQualityState(quality.tier, quality.label, dynamicScale);
     return true;
@@ -320,6 +325,7 @@ async function boot(): Promise<void> {
     if (!next) return false;
     cameraPreset = next;
     snapCamera = true;
+    applyDepthOfField();
     return true;
   }
 
@@ -327,6 +333,7 @@ async function boot(): Promise<void> {
     const idx = CAMERA_CYCLE.indexOf(cameraPreset);
     cameraPreset = CAMERA_CYCLE[(idx + 1) % CAMERA_CYCLE.length];
     snapCamera = true;
+    applyDepthOfField();
   }
 
   function updateCamera(dt: number): void {
@@ -620,6 +627,7 @@ async function boot(): Promise<void> {
       cameraAspect: camera.aspect,
       quality: quality.tier,
       qualityLabel: quality.label,
+      depthOfFieldStrength: passes.depthOfFieldScale,
       dynamicScale,
       pixelRatio: appliedPixelRatio,
       effectivePixelRatio: appliedPixelRatio,
@@ -652,6 +660,7 @@ async function boot(): Promise<void> {
       fractureObstacles: fracture.obstacleCount,
       fractureShards: fracture.shardCount,
       depthOfField: passes.depthOfFieldEnabled ? 1 : 0,
+      depthOfFieldStrength: passes.depthOfFieldScale,
       scenePassMs: passes.timings.scenePassMs,
     }),
   };

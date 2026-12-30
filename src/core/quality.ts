@@ -71,6 +71,19 @@ export function nextQualityTier(tier: QualityTier): QualityTier {
   return QUALITY_TIERS[(index + 1) % QUALITY_TIERS.length];
 }
 
+/** Subtle depth of field strength for the Cinema camera. Driving cameras stay sharp. */
+export const CINEMA_DOF_STRENGTHS: Record<QualityTier, number> = {
+  high: 0.35,
+  medium: 0.25,
+  low: 0,
+};
+
+/** Depth of field multiplier for a camera preset; only Cinema gets depth of field. */
+export function cameraDepthOfFieldStrength(cameraPreset: string, tier: QualityTier): number {
+  if (cameraPreset !== 'Cinema') return 0;
+  return CINEMA_DOF_STRENGTHS[tier] ?? 0;
+}
+
 /** Renderer pixel ratio floor shared with the original budget helper. */
 export const MIN_PIXEL_RATIO = 0.5;
 

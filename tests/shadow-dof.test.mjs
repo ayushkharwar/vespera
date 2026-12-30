@@ -13,6 +13,11 @@ import {
   normalizeDepthOfFieldStrength,
   parseDepthOfFieldStrength,
 } from '../src/render/passes.ts';
+import {
+  CINEMA_DOF_STRENGTHS,
+  QUALITY_TIERS,
+  cameraDepthOfFieldStrength,
+} from '../src/core/quality.ts';
 
 test('sky builds four cascaded shadow ranges covering the far rim', () => {
   const scene = new Scene();
@@ -97,4 +102,22 @@ test('depth of field helpers accept booleans, scale numbers and reject invalid v
   assert.equal(parseDepthOfFieldStrength(-0.1), null);
   assert.equal(parseDepthOfFieldStrength(Number.NaN), null);
   assert.equal(parseDepthOfFieldStrength(Number.POSITIVE_INFINITY), null);
+});
+
+test('camera depth of field policy is off for driving cameras and subtle for Cinema', () => {
+  const drivingPresets = ['Chase', 'Driver', 'Bonnet', 'Touring', 'Portrait', 'Drone', 'Unknown'];
+  for (const preset of drivingPresets) {
+    for (const tier of QUALITY_TIERS) {
+      assert.equal(cameraDepthOfFieldStrength(preset, tier), 0, `${preset} stays sharp on ${tier}`);
+    }
+  }
+
+  assert.equal(CINEMA_DOF_STRENGTHS.high, 0.35);
+  assert.equal(CINEMA_DOF_STRENGTHS.medium, 0.25);
+  assert.equal(CINEMA_DOF_STRENGTHS.low, 0);
+  assert.equal(cameraDepthOfFieldStrength('Cinema', 'high'), 0.35);
+  assert.equal(cameraDepthOfFieldStrength('Cinema', 'medium'), 0.25);
+  assert.equal(cameraDepthOfFieldStrength('Cinema', 'low'), 0);
+  assert.ok(cameraDepthOfFieldStrength('Cinema', 'high') > 0 && cameraDepthOfFieldStrength('Cinema', 'high') < 1);
+  assert.ok(cameraDepthOfFieldStrength('Cinema', 'medium') > 0 && cameraDepthOfFieldStrength('Cinema', 'medium') < 1);
 });
