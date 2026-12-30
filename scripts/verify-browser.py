@@ -293,10 +293,22 @@ def run_visual_case(url: str, shots: Path) -> dict:
             # Scene 2: causeway crossing, chase camera.
             page.evaluate("() => { const v = window.__vespera; v.teleport(545, 24, true); v.setCameraPreset('Chase'); }")
             shot("causeway_chase", "03_causeway_chase.png", 1100)
+            result["dof_chase"] = page.evaluate(
+                "() => { const v = window.__vespera; const w = v.world(); const s = v.state();"
+                " return {camera: s.camera, worldDepthOfField: w.depthOfField,"
+                " worldDepthOfFieldStrength: w.depthOfFieldStrength,"
+                " stateDepthOfFieldStrength: s.depthOfFieldStrength}; }"
+            )
 
             # Scene 3: causeway cinema side tracking.
             page.evaluate("() => { const v = window.__vespera; v.teleport(620, 24, true); v.setCameraPreset('Cinema'); }")
             shot("causeway_cinema", "04_causeway_cinema.png", 900)
+            result["dof_cinema"] = page.evaluate(
+                "() => { const v = window.__vespera; const w = v.world(); const s = v.state();"
+                " return {camera: s.camera, worldDepthOfField: w.depthOfField,"
+                " worldDepthOfFieldStrength: w.depthOfFieldStrength,"
+                " stateDepthOfFieldStrength: s.depthOfFieldStrength}; }"
+            )
 
             # Scene 4: bonnet camera on the causeway.
             page.evaluate("() => { const v = window.__vespera; v.teleport(640, 24, true); v.setCameraPreset('Bonnet'); }")
@@ -464,6 +476,14 @@ def main() -> int:
     visual_gpu = visual.get("gpu_error_capture", {})
     quality_checks = quality.get("tiers", {})
     runtime_switch = quality.get("runtime_switch", [])
+    dof_chase = visual.get("dof_chase", {})
+    dof_cinema = visual.get("dof_cinema", {})
+    cinema_dof_strength = dof_cinema.get("worldDepthOfFieldStrength")
+    cinema_dof_strength_valid = (
+        isinstance(cinema_dof_strength, (int, float))
+        and not isinstance(cinema_dof_strength, bool)
+        and 0 < cinema_dof_strength < 1
+    )
     checks = {
         "rtx_adapter_nvidia": "nvidia" in rtx_info.get("adapterInfo", "").lower()
         and rtx_info.get("backend") == "WebGPU"
@@ -495,7 +515,8 @@ def main() -> int:
         and rtx.get("world", {}).get("smokeCards", 0) >= 100
         and rtx.get("world", {}).get("fractureObstacles") == 8
         and rtx.get("world", {}).get("fractureShards", 0) >= 50
-        and rtx.get("world", {}).get("depthOfField") == 1,
+        and rtx.get("world", {}).get("depthOfField") == 0
+        and rtx.get("world", {}).get("depthOfFieldStrength") == 0,
         "visual_hardware_adapter": "nvidia" in visual_info.get("adapterInfo", "").lower()
         and visual_info.get("adapterPreference") == "high-performance"
         and visual_info.get("backend") == "WebGPU"
@@ -507,6 +528,14 @@ def main() -> int:
         "visual_validation_clean": visual_gpu.get("installed") is True
         and visual_gpu.get("hooked") is True
         and not visual_gpu.get("errors"),
+        "visual_dof_camera_policy": dof_chase.get("camera") == "Chase"
+        and dof_chase.get("worldDepthOfField") == 0
+        and dof_chase.get("worldDepthOfFieldStrength") == 0
+        and dof_chase.get("stateDepthOfFieldStrength") == 0
+        and dof_cinema.get("camera") == "Cinema"
+        and dof_cinema.get("worldDepthOfField") == 1
+        and cinema_dof_strength_valid
+        and dof_cinema.get("stateDepthOfFieldStrength") == cinema_dof_strength,
         "film_capture_png": film.get("width") == 800
         and film.get("height") == 800
         and frame.get("width") == 800
@@ -564,6 +593,7 @@ def main() -> int:
     print("VISUAL hud:", json.dumps(visual.get("hud")))
     print("VISUAL film capture:", json.dumps(visual.get("film_capture")))
     print("VISUAL gpu errors:", json.dumps(visual.get("gpu_error_capture")))
+    print("VISUAL dof chase:", json.dumps(visual.get("dof_chase")), "cinema:", json.dumps(visual.get("dof_cinema")))
     print("VISUAL image stats:")
     for k, v in visual["image_stats"].items():
         print("  ", k, "sky", v["regions"]["sky_top"]["mean"], "center", v["regions"]["center"]["mean"], "lower", v["regions"]["lower"]["mean"],
