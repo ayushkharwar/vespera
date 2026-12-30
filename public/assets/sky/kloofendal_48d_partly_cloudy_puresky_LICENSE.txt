@@ -1,0 +1,9 @@
+Asset: Kloofendal 48d Partly Cloudy (Pure Sky)
+File: kloofendal_48d_partly_cloudy_puresky_2k.hdr
+Resolution: 2048x1024, Radiance RGBE
+Source: https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+Download: https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr
+Authors: Greg Zaal (original), Jarod Guest (sky edits)
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Downloaded: 2026-12-30 UTC
+Status: unmerged Step 2 WIP branch step2/hdr only. Not released.

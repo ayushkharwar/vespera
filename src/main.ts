@@ -23,7 +23,13 @@ import { buildScatter } from './world/scatter';
 import { buildSky } from './world/sky';
 import { buildVolumetricSmoke } from './world/smoke';
 import { buildVoronoiFractureSystem } from './world/fracture';
-import { BASE_EXPOSURE, BootError, createRenderer, type RendererBundle } from './render/renderer';
+import {
+  BASE_EXPOSURE,
+  BootError,
+  TONE_MAPPING_NAME,
+  createRenderer,
+  type RendererBundle,
+} from './render/renderer';
 import { RenderPasses } from './render/passes';
 import {
   createCarMaterials,
@@ -45,6 +51,7 @@ import {
   type FilmCaptureResult,
 } from './capture/film';
 import { createEnvironmentTexture } from './render/environment';
+import { loadHdriEnvironment, sunAlignmentYaw, type HdriEnvironment } from './render/hdri';
 import { detectAdapterPreference } from './render/adapter';
 
 export enum CameraPreset {
@@ -153,15 +160,44 @@ async function boot(): Promise<void> {
   hud.setProgress(`WebGPU ready · ${bundle.adapterInfo}`, 0.18);
   await nextFrame();
 
+  // ---------------------------------------------------------------- HDR environment
+  hud.setProgress('Loading HDR sky environment', 0.22);
+  await nextFrame();
+  let hdri: HdriEnvironment | null = null;
+  try {
+    hdri = await loadHdriEnvironment();
+  } catch (err) {
+    // Fall back to the procedural environment only when the HDR asset cannot be loaded.
+    console.info(`[vespera] HDR environment unavailable, using procedural fallback (${describeUnknown(err)})`);
+  }
+
   // ---------------------------------------------------------------- scene + sky
   const scene = new Scene();
   camera.fov = 58;
   const sky = buildSky(scene, { shadowMapSize: bootShadowMapSize });
-  // Procedural equirectangular sky for reflections on the car paint, chrome and glass.
-  const environment = createEnvironmentTexture(SUN_DIRECTION);
-  scene.environment = environment;
-  scene.environmentIntensity = 0.4;
-  hud.setProgress('Raising sun, analytic sky and haze', 0.28);
+  let environment: ReturnType<typeof createEnvironmentTexture> | HdriEnvironment['texture'];
+  let environmentSource: string;
+  if (hdri) {
+    environment = hdri.texture;
+    environmentSource = hdri.source;
+    // Rotate the HDR sky around Y so its sun azimuth matches the world sun direction.
+    const yaw = sunAlignmentYaw(hdri.sun, SUN_DIRECTION);
+    scene.environment = environment;
+    scene.environmentIntensity = 0.85;
+    scene.environmentRotation.set(0, yaw, 0);
+    scene.background = environment;
+    scene.backgroundIntensity = 0.9;
+    scene.backgroundRotation.set(0, yaw, 0);
+    // The HDR image is the visible sky, so the analytic dome is hidden while CSM stays active.
+    sky.dome.visible = false;
+  } else {
+    // Procedural equirectangular sky as the fallback for reflections and background.
+    environment = createEnvironmentTexture(SUN_DIRECTION);
+    environmentSource = 'procedural';
+    scene.environment = environment;
+    scene.environmentIntensity = 0.4;
+  }
+  hud.setProgress('Raising sun, sky and haze', 0.3);
   await nextFrame();
 
   // ---------------------------------------------------------------- terrain
@@ -199,7 +235,14 @@ async function boot(): Promise<void> {
   await nextFrame();
 
   // ---------------------------------------------------------------- car
-  const model = createHuayraRoadster(createCarMaterials(environment));
+  const carMaterials = createCarMaterials(environment);
+  if (hdri) {
+    // Car materials use their own envMap, so they need the same rotation as the scene environment.
+    for (const material of Object.values(carMaterials)) {
+      if (material) material.envMapRotation.copy(scene.environmentRotation);
+    }
+  }
+  const model = createHuayraRoadster(carMaterials);
   scene.add(model.root);
   hud.setProgress('Assembling Huayra Roadster fan model', 0.84);
   await nextFrame();
@@ -629,6 +672,9 @@ async function boot(): Promise<void> {
       backend: bundle.backend,
       adapterInfo: bundle.adapterInfo,
       adapterPreference,
+      environmentSource,
+      toneMapping: TONE_MAPPING_NAME,
+      exposure: BASE_EXPOSURE,
     }),
     world: () => ({
       terrainVertices: terrain.vertexCount,

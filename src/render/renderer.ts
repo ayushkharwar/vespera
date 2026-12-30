@@ -1,5 +1,5 @@
 // WebGPU renderer setup: adapter pre-flight, reversed depth, tone mapping, shadow map.
-import { ACESFilmicToneMapping, PCFShadowMap, WebGPURenderer } from 'three/webgpu';
+import { ACESFilmicToneMapping, AgXToneMapping, PCFShadowMap, WebGPURenderer } from 'three/webgpu';
 import { effectivePixelRatio, type QualityBudget } from '../core/quality';
 import type { AdapterPreference } from './adapter';
 
@@ -85,8 +85,10 @@ async function acquireGpu(
   return { adapter, device, adapterInfo: parts.length > 0 ? parts.join(' · ') : 'WebGPU adapter' };
 }
 
+/** Active tone mapping operator name exposed to debug and QA. */
+export const TONE_MAPPING_NAME = 'AgX';
 /** Base tone mapping exposure shared by live frames and film capture. */
-export const BASE_EXPOSURE = 1.02;
+export const BASE_EXPOSURE = 1.12;
 
 export interface RendererBundle {
   renderer: WebGPURenderer;
@@ -120,7 +122,7 @@ export async function createRenderer(
     });
     renderer.setPixelRatio(effectivePixelRatio(quality, window.devicePixelRatio || 1));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMapping = TONE_MAPPING_NAME === 'AgX' ? AgXToneMapping : ACESFilmicToneMapping;
     renderer.toneMappingExposure = BASE_EXPOSURE;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;

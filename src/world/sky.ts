@@ -74,8 +74,8 @@ export interface SkyOptions {
 
 export function buildSky(scene: Scene, options: SkyOptions): SkySystem {
   const sunDirection = new Vector3(SUN_DIRECTION.x, SUN_DIRECTION.y, SUN_DIRECTION.z).normalize();
-  // Warm haze matched to the analytic horizon, at a density that keeps the snow rim readable.
-  const fogColor = new Color().setRGB(0.8, 0.64, 0.5);
+  // Warm afternoon haze matched to the HDR horizon, at a density that keeps the snow rim readable.
+  const fogColor = new Color().setRGB(0.72, 0.63, 0.52);
   scene.background = new Color(0xcbb7a5);
   const fog = new FogExp2(fogColor, 0.00092);
   scene.fog = fog;
@@ -87,7 +87,7 @@ export function buildSky(scene: Scene, options: SkyOptions): SkySystem {
   dome.matrixAutoUpdate = true;
   scene.add(dome);
 
-  const sun = new DirectionalLight(0xffe3c0, 3.4);
+  const sun = new DirectionalLight(0xfff1e2, 3.9);
   sun.name = 'SunLight';
   sun.castShadow = true;
   const ext = options.shadowExtent ?? 46;
@@ -123,7 +123,7 @@ export function buildSky(scene: Scene, options: SkyOptions): SkySystem {
   scene.add(sun);
   scene.add(sun.target);
 
-  const hemi = new HemisphereLight(0x9dc0e8, 0x2b2620, 0.85);
+  const hemi = new HemisphereLight(0xa3c1e6, 0x342d26, 0.28);
   hemi.name = 'SkyFill';
   scene.add(hemi);
 

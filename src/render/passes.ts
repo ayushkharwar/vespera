@@ -1,5 +1,5 @@
 // Frame passes: cascaded sun shadows, the scene pass and a single post-process pass with depth of field.
-// Depth of field blurs linear HDR scene colour, then the pass grades in linear HDR and applies ACES,
+// Depth of field blurs linear HDR scene colour, then the pass grades in linear HDR and applies the renderer tone mapping,
 // sRGB conversion, vignette, grain and dither.
 import {
   RenderPipeline,
