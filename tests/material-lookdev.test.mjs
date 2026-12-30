@@ -5,9 +5,12 @@ import {
   DoubleSide,
   DataTexture,
   EquirectangularReflectionMapping,
+  FloatType,
+  LinearSRGBColorSpace,
   MeshBasicNodeMaterial,
   MeshPhysicalNodeMaterial,
   MeshStandardNodeMaterial,
+  RGBAFormat,
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three/webgpu';
@@ -49,6 +52,7 @@ test('car materials keep the slot contract and add clearcoat, Fresnel and normal
   const mats = createCarMaterials(env);
   const slots = ['paint', 'carbon', 'glass', 'chrome', 'rubber', 'rim', 'brake', 'interior', 'lens', 'lensRear', 'caliper', 'exhaust'];
   for (const slot of slots) assert.ok(mats[slot], `missing material slot ${slot}`);
+  for (const slot of slots) assert.equal(mats[slot].envMap, env, `${slot} attaches the environment texture`);
 
   assert.ok(mats.paint instanceof MeshPhysicalNodeMaterial);
   assert.equal(mats.paint.name, 'paint');
@@ -58,30 +62,105 @@ test('car materials keep the slot contract and add clearcoat, Fresnel and normal
   assert.ok(mats.paint.clearcoatNormalNode, 'paint orange-peel clearcoat normal node');
   assert.ok(mats.paint.normalNode, 'paint flake normal node');
   assert.ok(mats.paint.emissiveNode, 'paint Fresnel grazing sheen node');
+  assert.ok(mats.paint.clearcoat >= 0.9, 'paint carries a full clearcoat');
+  assert.ok(
+    mats.paint.clearcoatRoughness >= 0.03 && mats.paint.clearcoatRoughness <= 0.08,
+    'paint clearcoat roughness sits in the automotive gloss range',
+  );
+  assert.ok(mats.paint.metalness >= 0.7 && mats.paint.metalness <= 0.9, 'metallic base paint');
   assert.equal(mats.paint.envMap, env, 'environment texture is attached to the paint');
   assert.ok(mats.paint.envMapIntensity >= 1.5, 'paint leans strongly on clearcoat environment reflections');
 
   assert.ok(mats.carbon instanceof MeshPhysicalNodeMaterial);
   assert.ok(mats.carbon.colorNode && mats.carbon.roughnessNode && mats.carbon.clearcoatNode);
   assert.ok(mats.carbon.clearcoatRoughnessNode && mats.carbon.emissiveNode, 'carbon Fresnel node');
+  assert.ok(mats.carbon.normalNode && mats.carbon.clearcoatNormalNode, 'carbon weave normal nodes');
+  assert.ok(mats.carbon.clearcoat >= 0.9, 'carbon aero has a glossy clearcoat');
   assert.equal(mats.carbon.envMap, env);
 
   assert.ok(mats.glass instanceof MeshPhysicalNodeMaterial);
   assert.equal(mats.glass.transparent, true);
   assert.equal(mats.glass.depthWrite, false);
   assert.equal(mats.glass.side, DoubleSide);
-  assert.equal(mats.glass.transmission, 0);
+  // Alpha-blended glass deliberately keeps transmission off to avoid a second WebGPU viewport pass.
+  assert.equal(mats.glass.transmission, 0, 'glass stays alpha blended for WebGPU performance');
   assert.ok(mats.glass.opacityNode, 'glass Fresnel opacity node');
   assert.ok(mats.glass.colorNode && mats.glass.roughnessNode && mats.glass.emissiveNode);
   assert.ok((mats.glass.clearcoatNode || mats.glass.clearcoat > 0) && mats.glass.clearcoatRoughnessNode);
+  assert.ok(mats.glass.clearcoatNormalNode, 'glass clearcoat ripple normal node');
+  assert.ok(mats.glass.ior >= 1.45 && mats.glass.ior <= 1.6, 'glass uses an automotive glass IOR');
+  assert.ok(mats.glass.roughness <= 0.06, 'glass is low roughness');
+  assert.ok(mats.glass.envMapIntensity >= 1.4, 'glass reflects the environment');
   assert.equal(mats.glass.envMap, env);
 
   assert.ok(mats.chrome instanceof MeshStandardNodeMaterial);
   assert.ok(mats.chrome.colorNode && mats.chrome.roughnessNode && mats.chrome.metalnessNode, 'chrome Fresnel nodes');
-  assert.ok(mats.chrome.envMapIntensity > 1.5);
+  assert.ok(mats.chrome.metalness >= 0.98 && mats.chrome.roughness <= 0.08, 'chrome is a near-mirror metal');
+  assert.ok(mats.chrome.envMapIntensity >= 1.5);
 
   assert.ok(mats.rim instanceof MeshStandardNodeMaterial);
-  assert.ok(mats.rim.colorNode && mats.rim.roughnessNode);
+  assert.ok(mats.rim.colorNode && mats.rim.roughnessNode && mats.rim.metalnessNode);
+  assert.ok(mats.rim.metalness >= 0.9 && mats.rim.roughness <= 0.25, 'forged rim stays metallic');
+
+  assert.ok(mats.rubber instanceof MeshStandardNodeMaterial);
+  assert.ok(mats.rubber.colorNode && mats.rubber.roughnessNode, 'tyre sidewall and tread nodes');
+  assert.ok(mats.rubber.roughness >= 0.75, 'rubber stays matte');
+
+  assert.ok(mats.brake instanceof MeshStandardNodeMaterial);
+  assert.ok(mats.brake.colorNode && mats.brake.roughnessNode, 'carbon-ceramic brake nodes');
+
+  assert.ok(mats.interior instanceof MeshPhysicalNodeMaterial);
+  assert.ok(mats.interior.colorNode && mats.interior.roughnessNode && mats.interior.normalNode);
+  assert.ok(mats.interior.sheen > 0.1, 'leather carries a soft sheen');
+
+  assert.ok(mats.caliper instanceof MeshPhysicalNodeMaterial);
+  assert.ok(mats.caliper.clearcoat >= 0.8 && mats.caliper.clearcoatRoughness <= 0.12);
+  assert.ok(mats.caliper.clearcoatNode && mats.caliper.clearcoatRoughnessNode);
+  assert.ok(mats.caliper.roughnessNode && mats.caliper.clearcoatNormalNode);
+
+  assert.ok(mats.exhaust instanceof MeshStandardNodeMaterial);
+  assert.ok(mats.exhaust.colorNode && mats.exhaust.roughnessNode, 'titanium heat-tint nodes');
+  assert.ok(mats.exhaust.metalness >= 0.95 && mats.exhaust.roughness <= 0.18);
+
+  for (const slot of ['lens', 'lensRear']) {
+    assert.ok(mats[slot] instanceof MeshPhysicalNodeMaterial, `${slot} is a physical lens material`);
+    assert.ok(mats[slot].colorNode && mats[slot].roughnessNode && mats[slot].emissiveNode);
+    assert.ok(mats[slot].clearcoatNode && mats[slot].clearcoatRoughnessNode, `${slot} clearcoat nodes`);
+    assert.ok(mats[slot].clearcoat >= 0.9 && mats[slot].roughness <= 0.1, `${slot} stays glossy`);
+  }
+});
+
+test('car environment intensity adapts between LDR procedural and linear HDR environments', () => {
+  const ldr = createEnvironmentTexture(SUN);
+  const ldrMats = createCarMaterials(ldr);
+
+  const hdrData = new Float32Array(8 * 4 * 4);
+  for (let i = 0; i < hdrData.length; i += 4) {
+    hdrData[i] = 2.5;
+    hdrData[i + 1] = 2.5;
+    hdrData[i + 2] = 2.5;
+    hdrData[i + 3] = 1;
+  }
+  const hdr = new DataTexture(hdrData, 8, 4, RGBAFormat, FloatType);
+  hdr.mapping = EquirectangularReflectionMapping;
+  hdr.colorSpace = LinearSRGBColorSpace;
+  const hdrMats = createCarMaterials(hdr);
+
+  for (const slot of ['paint', 'carbon', 'glass', 'chrome', 'rubber', 'rim', 'brake', 'interior', 'lens', 'lensRear', 'caliper', 'exhaust']) {
+    assert.equal(hdrMats[slot].envMap, hdr, `${slot} attaches the HDR environment`);
+    assert.ok(
+      hdrMats[slot].envMapIntensity < ldrMats[slot].envMapIntensity,
+      `${slot} avoids overdriving a linear HDR environment`,
+    );
+  }
+  assert.ok(hdrMats.paint.envMapIntensity >= 0.9 && hdrMats.paint.envMapIntensity <= 1.2);
+  assert.ok(hdrMats.glass.envMapIntensity >= 0.9 && hdrMats.glass.envMapIntensity <= 1.2);
+  assert.ok(hdrMats.chrome.envMapIntensity >= 0.9 && hdrMats.chrome.envMapIntensity <= 1.2);
+  assert.ok(hdrMats.chrome.envMapIntensity <= 1.1);
+
+  const bare = createCarMaterials();
+  assert.equal(bare.paint.envMap, null);
+  assert.ok(bare.paint.envMapIntensity >= 0.9 && bare.paint.envMapIntensity <= 1.2);
 });
 
 test('environment texture carries sun, softbox, ridge and ground cues and follows the sun', () => {

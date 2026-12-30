@@ -6,6 +6,7 @@ import {
   MeshBasicNodeMaterial,
   MeshPhysicalNodeMaterial,
   MeshStandardNodeMaterial,
+  SRGBColorSpace,
   type Node,
   type Texture,
 } from 'three/webgpu';
@@ -17,6 +18,8 @@ import {
   clamp,
   color,
   cos,
+  dFdx,
+  dFdy,
   dot,
   floor,
   float,
@@ -85,13 +88,31 @@ function carbonWeave(u: FloatNode, v: FloatNode, cellSize: number): WeaveSample 
   const across = mix(fb, fa, warp);
   const along = mix(fa, fb, warp);
   const dome = sin(across.mul(Math.PI));
-  const fibre = sin(across.mul(31.0).add(along.mul(5.5)).add(ia.add(ib).mul(1.7)));
-  const shade = mix(float(0.52), float(1.0), dome).mul(fibre.mul(0.07).add(0.93));
-  const warpColor = color(0x36414f);
-  const weftColor = color(0x13171e);
+  // Rounded tow profile with dark inter-tow gaps and fine longitudinal fibre striations.
+  const edge = smoothstep(0.0, 0.16, across).mul(float(1.0).sub(smoothstep(0.84, 1.0, across)));
+  const fibre = sin(across.mul(46.0).add(along.mul(4.5)).add(ia.add(ib).mul(2.1)));
+  const shade = mix(float(0.48), float(1.0), dome)
+    .mul(edge.mul(0.4).add(0.6))
+    .mul(fibre.mul(0.06).add(0.94));
+  const warpColor = color(0x4b5868);
+  const weftColor = color(0x0d1117);
   const base = mix(weftColor, warpColor, warp).mul(shade);
-  const rough = mix(float(0.45), float(0.29), warp).sub(dome.mul(0.05));
-  return { color: base.mul(1.35), roughness: rough, dome };
+  const rough = mix(float(0.42), float(0.27), warp).sub(dome.mul(0.04));
+  return { color: base.mul(1.45), roughness: rough, dome };
+}
+
+/**
+ * Legacy procedural environment is an 8-bit sRGB texture with at most unit radiance.
+ * Real HDRIs are linear half/float textures with much higher peak values. Car materials
+ * keep unit PBR env intensities for HDR input and compensate only for the LDR capture.
+ */
+function environmentGain(environment?: Texture | null): number {
+  if (!environment) return 1.0;
+  const data = (environment as { image?: { data?: unknown } }).image?.data;
+  const isByteSrgb =
+    (data instanceof Uint8Array || data instanceof Uint8ClampedArray) &&
+    environment.colorSpace === SRGBColorSpace;
+  return isByteSrgb ? 1.5 : 1.0;
 }
 
 function attachEnvironment<T extends MeshPhysicalNodeMaterial | MeshStandardNodeMaterial>(
@@ -99,7 +120,7 @@ function attachEnvironment<T extends MeshPhysicalNodeMaterial | MeshStandardNode
   environment: Texture | null | undefined,
   intensity: number,
 ): T {
-  material.envMapIntensity = intensity;
+  material.envMapIntensity = intensity * environmentGain(environment);
   if (environment) material.envMap = environment;
   return material;
 }
@@ -108,86 +129,94 @@ function attachEnvironment<T extends MeshPhysicalNodeMaterial | MeshStandardNode
 export function createCarMaterials(environment?: Texture | null): CarMaterials {
   // ---------------------------------------------------------------- Blu Vespera paint
   const paint = new MeshPhysicalNodeMaterial({
-    color: new Color(0x0d2f8a),
-    metalness: 0.78,
-    roughness: 0.26,
+    color: new Color(0x0a2c7a),
+    metalness: 0.8,
+    roughness: 0.3,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.028,
+    clearcoatRoughness: 0.055,
     ior: 1.5,
     specularIntensity: 1.0,
-    sheen: 0.18,
-    sheenRoughness: 0.35,
-    sheenColor: new Color(0x8fb5e8),
+    sheen: 0.12,
+    sheenRoughness: 0.45,
+    sheenColor: new Color(0x86b0e6),
   });
   paint.name = 'paint';
   {
     const p = positionLocal;
     // Broad depth mottling, dense metallic flake and a finer orange-peel field.
-    const depth = mx_noise_float(vec3(p.x.mul(2.3), p.y.mul(2.1), p.z.mul(1.7)));
-    const depthFine = mx_noise_float(vec3(p.x.mul(5.1), p.y.mul(4.4), p.z.mul(4.7)));
-    const flake = mx_noise_float(vec3(p.x.mul(190.0), p.y.mul(190.0), p.z.mul(190.0)));
-    const flakeFine = mx_noise_float(vec3(p.x.mul(410.0), p.y.mul(410.0), p.z.mul(410.0)));
-    const peel = mx_noise_float(vec3(p.x.mul(126.0), p.y.mul(126.0), p.z.mul(96.0)));
+    const depth = mx_noise_float(vec3(p.x.mul(2.1), p.y.mul(2.3), p.z.mul(1.9)));
+    const depthFine = mx_noise_float(vec3(p.x.mul(5.4), p.y.mul(4.8), p.z.mul(5.1)));
+    const flake = mx_noise_float(p.mul(185.0));
+    const flakeFine = mx_noise_float(p.mul(430.0));
+    const peel = mx_noise_float(vec3(p.x.mul(118.0), p.y.mul(124.0), p.z.mul(92.0)));
     // Finite-difference taps give real surface slopes for orange peel and flake normals.
-    const peelDx = mx_noise_float(vec3(p.x.mul(126.0).add(0.8), p.y.mul(126.0), p.z.mul(96.0))).sub(peel);
-    const peelDz = mx_noise_float(vec3(p.x.mul(126.0), p.y.mul(126.0), p.z.mul(96.0).add(0.8))).sub(peel);
-    const flakeDx = mx_noise_float(vec3(p.x.mul(190.0).add(0.7), p.y.mul(190.0), p.z.mul(190.0))).sub(flake);
-    const flakeDz = mx_noise_float(vec3(p.x.mul(190.0), p.y.mul(190.0), p.z.mul(190.0).add(0.7))).sub(flake);
-    const deepBlue = color(0x051a55);
-    const midBlue = color(0x1044b6);
-    const brightBlue = color(0x2d79e8);
-    const flakeBlue = color(0x9cc8ff);
-    const warmSheen = color(0xffd5a4);
+    const peelDx = mx_noise_float(vec3(p.x.mul(118.0).add(0.8), p.y.mul(124.0), p.z.mul(92.0))).sub(peel);
+    const peelDy = mx_noise_float(vec3(p.x.mul(118.0), p.y.mul(124.0).add(0.8), p.z.mul(92.0))).sub(peel);
+    const peelDz = mx_noise_float(vec3(p.x.mul(118.0), p.y.mul(124.0), p.z.mul(92.0).add(0.8))).sub(peel);
+    const flakeDx = mx_noise_float(p.add(vec3(0.0045, 0.0, 0.0)).mul(185.0)).sub(flake);
+    const flakeDy = mx_noise_float(p.add(vec3(0.0, 0.0045, 0.0)).mul(185.0)).sub(flake);
+    const flakeDz = mx_noise_float(p.add(vec3(0.0, 0.0, 0.0045)).mul(185.0)).sub(flake);
+    const deepBlue = color(0x03123c);
+    const midBlue = color(0x0c3894);
+    const brightBlue = color(0x1e5fc8);
+    const flakeCool = color(0x9cc8ff);
+    const flakeWhite = color(0xd9ebff);
+    const warmSheen = color(0xffd8b0);
     const coolSheen = color(0x8fc2ff);
-    const depthMix = clamp(depth.mul(0.5).add(depthFine.mul(0.18)).add(0.5), 0.0, 1.0);
+    const depthMix = clamp(depth.mul(0.45).add(depthFine.mul(0.2)).add(0.5), 0.0, 1.0);
     const flakeMix = clamp(flake.mul(0.5).add(0.5), 0.0, 1.0);
-    const sparkle = smoothstep(0.58, 0.92, flakeFine.mul(0.5).add(0.5));
+    const sparkle = smoothstep(0.62, 0.92, flakeFine.mul(0.5).add(0.5));
     const fresnel = viewFresnel(3.0);
-    const fresnelSoft = viewFresnel(1.7);
+    const fresnelSoft = viewFresnel(1.8);
     const nW = normalWorld;
     const viewW = normalize(cameraPosition.sub(positionWorld));
     const ndvW = clamp(dot(nW, viewW), 0.0, 1.0);
     const fresnelW = pow(float(1.0).sub(ndvW), float(3.0));
     const reflW = nW.mul(dot(nW, viewW).mul(2.0)).sub(viewW);
     const sunFace = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(18.0));
-    // Deep metallic flop with bright blue depth, flake sparkle and cool or warm grazing sheen.
+    // Deep metallic flop with blue depth, sparse flake sparkle and a restrained grazing tint.
     const basePaint = mix(deepBlue, midBlue, depthMix)
-      .add(brightBlue.mul(depthMix.mul(depthMix).mul(0.24)))
-      .add(flakeBlue.mul(flakeMix.mul(0.16)).add(flakeBlue.mul(sparkle).mul(fresnelSoft).mul(0.55)))
-      .add(warmSheen.mul(sunFace).mul(fresnelSoft.mul(0.55).add(0.08)));
-    paint.colorNode = mix(basePaint, coolSheen, fresnel.mul(0.42));
+      .add(brightBlue.mul(depthMix.mul(depthMix).mul(0.2)))
+      .add(flakeCool.mul(flakeMix.mul(0.1)))
+      .add(flakeWhite.mul(sparkle).mul(fresnelSoft.mul(0.38).add(0.1)));
+    paint.colorNode = mix(basePaint, coolSheen, fresnel.mul(0.18));
     paint.roughnessNode = clamp(
-      float(0.225).add(peel.abs().mul(0.04)).add(flakeMix.mul(0.03)).sub(fresnelW.mul(0.035)),
-      0.16,
-      0.35,
+      float(0.255).add(peel.abs().mul(0.045)).add(flakeMix.mul(0.04)).sub(fresnelW.mul(0.04)),
+      0.19,
+      0.38,
     );
-    paint.clearcoatNode = clamp(float(0.96).add(peel.mul(0.03)).add(fresnel.mul(0.04)), 0.88, 1.0);
+    paint.clearcoatNode = clamp(float(0.98).add(peel.mul(0.02)).add(fresnel.mul(0.03)), 0.92, 1.0);
     paint.clearcoatRoughnessNode = clamp(
-      float(0.022).add(peel.abs().mul(0.028)).add(flake.abs().mul(0.01)).sub(fresnel.mul(0.012)),
-      0.012,
-      0.09,
+      float(0.05).add(peel.abs().mul(0.022)).add(flake.abs().mul(0.008)).sub(fresnel.mul(0.012)),
+      0.03,
+      0.078,
     );
     // Orange peel perturbs the clearcoat normal; metallic flake perturbs the base layer normal.
-    const peelNormal = normalize(normalWorldGeometry.add(vec3(peelDx.mul(0.045), 0.0, peelDz.mul(0.045))));
-    paint.clearcoatNormalNode = transformNormalByViewMatrix(peelNormal, cameraViewMatrix);
-    const flakeNormal = normalize(normalWorldGeometry.add(vec3(flakeDx.mul(0.05), 0.0, flakeDz.mul(0.05))));
-    paint.normalNode = transformNormalByViewMatrix(flakeNormal, cameraViewMatrix);
-    paint.emissiveNode = mix(coolSheen, warmSheen, sunFace.mul(0.8)).mul(
-      fresnelSoft.mul(0.16).add(sunFace.mul(0.12)),
+    const peelNormal = normalize(
+      normalWorldGeometry.add(vec3(peelDx.mul(0.028), peelDy.mul(0.022), peelDz.mul(0.028))),
     );
-    attachEnvironment(paint, environment, 1.75);
+    paint.clearcoatNormalNode = transformNormalByViewMatrix(peelNormal, cameraViewMatrix);
+    const flakeNormal = normalize(
+      normalWorldGeometry.add(vec3(flakeDx.mul(0.03), flakeDy.mul(0.025), flakeDz.mul(0.03))),
+    );
+    paint.normalNode = transformNormalByViewMatrix(flakeNormal, cameraViewMatrix);
+    paint.emissiveNode = mix(coolSheen, warmSheen, sunFace.mul(0.7)).mul(
+      fresnelSoft.mul(0.045).add(sunFace.mul(0.035)),
+    );
+    attachEnvironment(paint, environment, 1.05);
   }
 
   // ---------------------------------------------------------------- 2x2 twill carbon aero
   const carbon = new MeshPhysicalNodeMaterial({
-    color: new Color(0x14181f),
-    metalness: 0.22,
-    roughness: 0.38,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.1,
-    sheen: 0.42,
-    sheenRoughness: 0.38,
-    sheenColor: new Color(0x7f97b8),
+    color: new Color(0x1a1f27),
+    metalness: 0.18,
+    roughness: 0.34,
+    clearcoat: 0.96,
+    clearcoatRoughness: 0.06,
+    ior: 1.5,
+    sheen: 0.2,
+    sheenRoughness: 0.45,
+    sheenColor: new Color(0x7c96b8),
   });
   carbon.name = 'carbon';
   {
@@ -197,7 +226,7 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     const n2 = n.mul(n);
     const w = n2.mul(n2);
     const wSum = max(w.x.add(w.y).add(w.z), 1e-4);
-    const weave = 0.014;
+    const weave = 0.016;
     const projX = carbonWeave(p.z, p.y, weave);
     const projY = carbonWeave(p.x, p.z, weave);
     const projZ = carbonWeave(p.x, p.y, weave);
@@ -209,33 +238,45 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     const weaveRough = projX.roughness.mul(wx).add(projY.roughness.mul(wy)).add(projZ.roughness.mul(wz));
     // Fade the fine weave at distance so wide camera shots stay stable.
     const dist = length(cameraPosition.sub(positionWorld));
-    const far = smoothstep(12.0, 28.0, dist);
+    const far = smoothstep(11.0, 26.0, dist);
+    const near = float(1.0).sub(far);
     const fresnel = viewFresnel(3.0);
     const nW = normalWorld;
     const viewW = normalize(cameraPosition.sub(positionWorld));
     const reflW = nW.mul(dot(nW, viewW).mul(2.0)).sub(viewW);
     const sunSheen = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(14.0));
-    const carbonBase = mix(weaveColor, color(0x151a21), far);
-    // Cool grazing rim on the clearcoated weave plus a warm sun-kissed sheen.
-    carbon.colorNode = mix(carbonBase, color(0x6f8fb8), fresnel.mul(0.32)).add(
-      color(0xffd9ad).mul(sunSheen.mul(fresnel.add(0.1)).mul(0.12)),
+    const carbonBase = mix(weaveColor, color(0x161b22), far);
+    // Screen-space height gradient turns the tow domes into tiny clearcoat normal ripples.
+    const bump = weaveDome.mul(near);
+    const carbonNormal = normalize(
+      normalView.add(vec3(dFdx(bump).mul(0.055), dFdy(bump).mul(0.055), 0.0)),
     );
-    carbon.roughnessNode = clamp(mix(weaveRough, float(0.36), far).sub(fresnel.mul(0.05)), 0.2, 0.5);
-    carbon.clearcoatNode = clamp(float(0.84).add(weaveDome.mul(0.08)).add(fresnel.mul(0.12)), 0.84, 1.0);
+    // Cool grazing rim on the clearcoated weave plus a restrained warm sun sheen.
+    carbon.colorNode = mix(carbonBase, color(0x55708f), fresnel.mul(0.16)).add(
+      color(0xffd8ae).mul(sunSheen.mul(fresnel.add(0.08)).mul(0.045)),
+    );
+    carbon.roughnessNode = clamp(
+      mix(weaveRough, float(0.33), far).sub(fresnel.mul(0.04)),
+      0.2,
+      0.46,
+    );
+    carbon.clearcoatNode = clamp(float(0.94).add(weaveDome.mul(0.06)).add(fresnel.mul(0.06)), 0.9, 1.0);
     carbon.clearcoatRoughnessNode = clamp(
-      float(0.085).add(float(1.0).sub(weaveDome).mul(0.055)).sub(fresnel.mul(0.03)),
-      0.035,
-      0.16,
+      float(0.055).add(float(1.0).sub(weaveDome).mul(0.035)).sub(fresnel.mul(0.02)),
+      0.028,
+      0.1,
     );
-    carbon.emissiveNode = color(0x8aa8cc).mul(fresnel.mul(fresnel).mul(0.1).add(sunSheen.mul(0.06)));
-    attachEnvironment(carbon, environment, 1.3);
+    carbon.normalNode = carbonNormal;
+    carbon.clearcoatNormalNode = carbonNormal;
+    carbon.emissiveNode = color(0x86a4c8).mul(fresnel.mul(fresnel).mul(0.04).add(sunSheen.mul(0.025)));
+    attachEnvironment(carbon, environment, 1.0);
   }
 
   // ---------------------------------------------------------------- tinted dark blue glass
   const glass = new MeshPhysicalNodeMaterial({
-    color: new Color(0x16324f),
+    color: new Color(0x0d2233),
     metalness: 0.0,
-    roughness: 0.04,
+    roughness: 0.035,
     transparent: true,
     opacity: 0.3,
     side: DoubleSide,
@@ -246,24 +287,35 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
   });
   glass.name = 'glass';
   {
+    // Alpha-blended automotive glass: transmission stays off so WebGPU avoids a second
+    // opaque viewport pass and its mip chain. Fresnel tinting, opacity, clearcoat normal
+    // ripple and environment reflections supply the glass response instead.
     const ndv = clamp(abs(dot(normalView, positionViewDirection)), 0.0, 1.0);
     const fresnel = pow(float(1.0).sub(ndv), float(2.4));
-    const graze = pow(float(1.0).sub(ndv), float(5.0));
-    // Fresnel gradient from dark tinted centre to bright sky-blue grazing rim.
-    glass.colorNode = mix(mix(color(0x081a2c), color(0x3f78a8), fresnel.mul(0.82)), color(0xffe2bd), graze.mul(0.26));
-    glass.opacityNode = clamp(mix(float(0.22), float(0.6), fresnel).add(graze.mul(0.2)), 0.2, 0.88);
-    glass.roughnessNode = clamp(float(0.038).sub(fresnel.mul(0.02)), 0.016, 0.05);
+    const graze = pow(float(1.0).sub(ndv), float(5.5));
+    const ripple = mx_noise_float(positionLocal.mul(7.0));
+    // Fresnel gradient from dark tinted centre to sky-blue grazing rim.
+    glass.colorNode = mix(
+      mix(color(0x05131f), color(0x2c5a7c), fresnel.mul(0.72)),
+      color(0xb8d9f5),
+      graze.mul(0.22),
+    );
+    glass.opacityNode = clamp(mix(float(0.3), float(0.68), fresnel).add(graze.mul(0.16)), 0.28, 0.9);
+    glass.roughnessNode = clamp(float(0.034).sub(fresnel.mul(0.012)), 0.02, 0.045);
     glass.clearcoatNode = float(1.0);
-    glass.clearcoatRoughnessNode = float(0.014);
-    glass.emissiveNode = color(0xa6cbff).mul(graze.mul(0.18).add(fresnel.mul(fresnel).mul(0.08)));
-    attachEnvironment(glass, environment, 1.85);
+    glass.clearcoatRoughnessNode = clamp(float(0.018).add(ripple.abs().mul(0.006)), 0.012, 0.03);
+    glass.clearcoatNormalNode = normalize(
+      normalView.add(vec3(dFdx(ripple).mul(0.018), dFdy(ripple).mul(0.018), 0.0)),
+    );
+    glass.emissiveNode = color(0x9ec7f2).mul(graze.mul(0.05).add(fresnel.mul(fresnel).mul(0.025)));
+    attachEnvironment(glass, environment, 1.0);
   }
 
   // ---------------------------------------------------------------- bright chrome
   const chrome = new MeshStandardNodeMaterial({
-    color: new Color(0xe7ebf0),
+    color: new Color(0xe9edf2),
     metalness: 1.0,
-    roughness: 0.09,
+    roughness: 0.05,
   });
   chrome.name = 'chrome';
   {
@@ -274,18 +326,26 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     const viewW = normalize(cameraPosition.sub(positionWorld));
     const reflW = nW.mul(dot(nW, viewW).mul(2.0)).sub(viewW);
     const sunKiss = pow(max(dot(reflW, sunDirectionNode()), 0.0), float(12.0));
-    // Cooler grazing tint and a warm sun-facing kiss keep chrome reflective and readable.
-    chrome.colorNode = mix(mix(color(0xe9eef4), color(0xc4d8f2), fresnel.mul(0.5)), color(0xffe8cc), sunKiss.mul(0.35));
-    chrome.metalnessNode = clamp(float(0.94).add(fresnel.mul(0.06)), 0.9, 1.0);
-    chrome.roughnessNode = clamp(float(0.06).add(polish.abs().mul(0.03)).sub(fresnel.mul(0.015)), 0.04, 0.12);
-    attachEnvironment(chrome, environment, 1.7);
+    // Neutral mirror chrome with a faint cool grazing tint and warm sun kiss.
+    chrome.colorNode = mix(
+      mix(color(0xe8ecf1), color(0xd2e0f2), fresnel.mul(0.35)),
+      color(0xf4e8d8),
+      sunKiss.mul(0.12),
+    );
+    chrome.metalnessNode = clamp(float(0.98).add(fresnel.mul(0.02)), 0.96, 1.0);
+    chrome.roughnessNode = clamp(
+      float(0.042).add(polish.abs().mul(0.022)).sub(fresnel.mul(0.01)),
+      0.028,
+      0.078,
+    );
+    attachEnvironment(chrome, environment, 1.05);
   }
 
   // ---------------------------------------------------------------- tyre rubber with tread
   const rubber = new MeshStandardNodeMaterial({
-    color: new Color(0x121315),
+    color: new Color(0x111214),
     metalness: 0.0,
-    roughness: 0.86,
+    roughness: 0.82,
   });
   rubber.name = 'rubber';
   {
@@ -303,20 +363,23 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     const groove = clamp(chevronGroove.add(centreGroove).add(sideGroove), 0.0, 1.0).mul(tread);
     const grain = mx_noise_float(vec3(axial.mul(64.0), p.y.mul(64.0), p.z.mul(64.0)));
     const sideRib = sin(radial.mul(420.0));
-    const sidewallColor = color(0x0c0d10).mul(sideRib.mul(0.06).add(1.0));
-    const blockColor = color(0x17181b).mul(grain.mul(0.12).add(1.0));
-    rubber.colorNode = mix(mix(sidewallColor, blockColor, tread), color(0x040405), groove);
-    const sideRough = float(0.86).add(sideRib.mul(0.04));
-    const blockRough = float(0.8).add(grain.mul(0.05));
+    const sidewallColor = color(0x101216)
+      .mul(sideRib.mul(0.07).add(1.0))
+      .add(color(0x060709).mul(grain.abs().mul(0.4)));
+    const blockColor = color(0x1a1c20).mul(grain.mul(0.14).add(1.0));
+    rubber.colorNode = mix(mix(sidewallColor, blockColor, tread), color(0x030304), groove);
+    // Sidewalls carry a slight satin sheen; tread blocks stay matte and grooves absorb light.
+    const sideRough = clamp(float(0.64).add(sideRib.mul(0.05)).add(grain.abs().mul(0.04)), 0.56, 0.74);
+    const blockRough = clamp(float(0.78).add(grain.mul(0.06)), 0.7, 0.86);
     rubber.roughnessNode = mix(mix(sideRough, blockRough, tread), float(0.97), groove);
-    attachEnvironment(rubber, environment, 0.55);
+    attachEnvironment(rubber, environment, 0.35);
   }
 
   // ---------------------------------------------------------------- forged rim
   const rim = new MeshStandardNodeMaterial({
-    color: new Color(0x8d949d),
-    metalness: 0.95,
-    roughness: 0.24,
+    color: new Color(0x7d858f),
+    metalness: 0.96,
+    roughness: 0.18,
   });
   rim.name = 'rim';
   {
@@ -328,16 +391,25 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     // Low forged-noise pockets read as darker recessed metal.
     const recess = float(1.0).sub(smoothstep(0.38, 0.62, forged.mul(0.5).add(0.5)));
     const fresnel = viewFresnel(3.0);
-    rim.colorNode = mix(mix(color(0xa7aeb6), color(0x434952), recess.mul(0.6)), color(0xd9e2ee), fresnel.mul(0.28));
-    rim.roughnessNode = float(0.21).add(recess.mul(0.15)).add(bands.mul(0.025));
-    attachEnvironment(rim, environment, 1.35);
+    rim.colorNode = mix(
+      mix(color(0xa8b1bc), color(0x3c424b), recess.mul(0.65)),
+      color(0xdde5f0),
+      fresnel.mul(0.22),
+    );
+    rim.roughnessNode = clamp(
+      float(0.15).add(recess.mul(0.16)).add(bands.mul(0.035)).add(forged.abs().mul(0.03)).sub(fresnel.mul(0.02)),
+      0.11,
+      0.38,
+    );
+    rim.metalnessNode = clamp(float(0.95).add(fresnel.mul(0.04)), 0.92, 1.0);
+    attachEnvironment(rim, environment, 1.0);
   }
 
   // ---------------------------------------------------------------- brushed and drilled brake disc
   const brake = new MeshStandardNodeMaterial({
-    color: new Color(0x8e9298),
-    metalness: 0.9,
-    roughness: 0.3,
+    color: new Color(0x4a4e54),
+    metalness: 0.8,
+    roughness: 0.36,
   });
   brake.name = 'brake';
   {
@@ -348,8 +420,9 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     // Noise stretched along the radius gives brushed, anisotropic streaks.
     const brushed = mx_noise_float(vec3(radial.mul(520.0), angle.mul(2.0), 0.0));
     const rings = sin(radial.mul(900.0)).mul(0.5).add(0.5);
-    const steel = mix(color(0x6f747b), color(0xa9aeb4), brushed.mul(0.5).add(0.5));
-    const withRings = steel.mul(rings.mul(0.08).add(0.94));
+    // Carbon-ceramic disc face: dark graphite with brighter concentric machined rings.
+    const steel = mix(color(0x3f444b), color(0x8f969d), brushed.mul(0.5).add(0.5));
+    const withRings = steel.mul(rings.mul(0.14).add(0.9));
     // Cross-drilled holes on a staggered polar grid between the hat and the disc edge.
     const rr = radial.sub(0.098);
     const spacing = 0.028;
@@ -364,82 +437,147 @@ export function createCarMaterials(environment?: Texture | null): CarMaterials {
     const hole = float(1.0).sub(smoothstep(0.002, 0.0042, holeDist));
     const band = smoothstep(0.092, 0.104, radial).mul(float(1.0).sub(smoothstep(0.165, 0.18, radial)));
     const holes = hole.mul(band).mul(face);
-    brake.colorNode = mix(withRings, color(0x121418), holes.mul(0.92));
-    brake.roughnessNode = mix(float(0.28).add(brushed.mul(0.08)), float(0.9), holes);
-    attachEnvironment(brake, environment, 1.0);
+    brake.colorNode = mix(withRings, color(0x0d0f12), holes.mul(0.94));
+    brake.roughnessNode = clamp(
+      mix(float(0.32).add(brushed.abs().mul(0.12)), float(0.92), holes),
+      0.24,
+      0.95,
+    );
+    attachEnvironment(brake, environment, 0.85);
   }
 
   // ---------------------------------------------------------------- tan leather interior
-  const interior = new MeshStandardNodeMaterial({
-    color: new Color(0xb08152),
+  const interior = new MeshPhysicalNodeMaterial({
+    color: new Color(0x9a6b42),
     metalness: 0.0,
-    roughness: 0.7,
+    roughness: 0.58,
+    ior: 1.45,
+    specularIntensity: 0.7,
+    sheen: 0.35,
+    sheenRoughness: 0.55,
+    sheenColor: new Color(0xd9ad7c),
   });
   interior.name = 'interior';
   {
     const p = positionLocal;
     const grain = mx_noise_float(vec3(p.x.mul(142.0), p.y.mul(142.0), p.z.mul(142.0)));
     const mottle = mx_noise_float(vec3(p.x.mul(14.0), p.y.mul(12.0), p.z.mul(12.0)));
-    const hide = mix(color(0x8f5f36), color(0xc4935f), mottle.mul(0.35).add(0.5));
-    interior.colorNode = hide.mul(grain.mul(0.07).add(1.0));
-    interior.roughnessNode = float(0.62).add(grain.mul(0.1)).add(mottle.mul(0.05));
-    attachEnvironment(interior, environment, 0.55);
+    const pores = smoothstep(0.35, 0.85, grain.mul(0.5).add(0.5));
+    const hide = mix(color(0x6b4325), color(0xb88352), mottle.mul(0.35).add(0.55));
+    interior.colorNode = hide.mul(float(1.0).sub(pores.mul(0.18))).mul(grain.mul(0.04).add(0.97));
+    interior.roughnessNode = clamp(
+      float(0.56).add(pores.mul(0.16)).add(mottle.mul(0.07)).sub(grain.mul(0.04)),
+      0.38,
+      0.8,
+    );
+    interior.normalNode = normalize(
+      normalView.add(vec3(dFdx(grain).mul(0.02), dFdy(grain).mul(0.02), 0.0)),
+    );
+    attachEnvironment(interior, environment, 0.45);
   }
 
   // ---------------------------------------------------------------- lamps
-  const lens = new MeshStandardNodeMaterial({
-    color: new Color(0xf6f7ff),
-    emissive: new Color(0xfff0cc),
-    emissiveIntensity: 2.3,
-    roughness: 0.12,
+  const lens = new MeshPhysicalNodeMaterial({
+    color: new Color(0xdbe6f4),
     metalness: 0.0,
+    roughness: 0.055,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.028,
+    ior: 1.5,
+    specularIntensity: 1.0,
   });
   lens.name = 'lens';
-  attachEnvironment(lens, environment, 0.8);
-  const lensRear = new MeshStandardNodeMaterial({
-    color: new Color(0xff2a18),
-    emissive: new Color(0xff1408),
-    emissiveIntensity: 2.6,
-    roughness: 0.16,
+  {
+    const ndv = clamp(abs(dot(normalView, positionViewDirection)), 0.0, 1.0);
+    const fresnel = pow(float(1.0).sub(ndv), float(2.3));
+    const core = pow(ndv, float(1.4));
+    const ledWarm = color(0xfff4dd);
+    const lensCool = color(0xbfd8ff);
+    // Clear-coated lens shell with a restrained LED hotspot and cool grazing reflection.
+    lens.colorNode = mix(color(0x8fa4bf), lensCool, fresnel.mul(0.6));
+    lens.roughnessNode = clamp(float(0.05).add(fresnel.mul(0.02)), 0.04, 0.09);
+    lens.clearcoatNode = float(1.0);
+    lens.clearcoatRoughnessNode = float(0.025);
+    lens.emissiveNode = mix(ledWarm, lensCool, fresnel.mul(0.5)).mul(core.mul(1.7).add(0.35));
+    attachEnvironment(lens, environment, 0.9);
+  }
+  const lensRear = new MeshPhysicalNodeMaterial({
+    color: new Color(0x390806),
     metalness: 0.0,
+    roughness: 0.075,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.035,
+    ior: 1.5,
+    specularIntensity: 1.0,
   });
   lensRear.name = 'lensRear';
-  attachEnvironment(lensRear, environment, 0.8);
+  {
+    const ndv = clamp(abs(dot(normalView, positionViewDirection)), 0.0, 1.0);
+    const fresnel = pow(float(1.0).sub(ndv), float(2.2));
+    const core = pow(ndv, float(1.1));
+    const ledRed = color(0xff2414);
+    const deepRed = color(0x6e0a08);
+    // Ruby lens with a hot inner core and darker rim; clearcoat supplies environment glints.
+    lensRear.colorNode = mix(color(0x5e0906), color(0xd83a2a), fresnel.mul(0.55));
+    lensRear.roughnessNode = clamp(float(0.065).add(fresnel.mul(0.025)), 0.05, 0.1);
+    lensRear.clearcoatNode = float(1.0);
+    lensRear.clearcoatRoughnessNode = float(0.032);
+    lensRear.emissiveNode = mix(deepRed, ledRed, core).mul(core.mul(1.45).add(0.25));
+    attachEnvironment(lensRear, environment, 0.9);
+  }
 
   // ---------------------------------------------------------------- optional caliper and exhaust
   const caliper = new MeshPhysicalNodeMaterial({
-    color: new Color(0xb85a26),
-    metalness: 0.6,
-    roughness: 0.36,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.16,
+    color: new Color(0xb2481c),
+    metalness: 0.18,
+    roughness: 0.3,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.07,
+    ior: 1.5,
   });
   caliper.name = 'caliper';
   {
     const p = positionLocal;
     const coat = mx_noise_float(vec3(p.x.mul(44.0), p.y.mul(44.0), p.z.mul(44.0)));
-    caliper.roughnessNode = float(0.34).add(coat.abs().mul(0.06));
-    attachEnvironment(caliper, environment, 1.05);
+    const mot = mx_noise_float(p.mul(11.0));
+    caliper.colorNode = mix(color(0x7c2f12), color(0xd06022), mot.mul(0.3).add(0.55));
+    caliper.roughnessNode = clamp(
+      float(0.3).add(coat.abs().mul(0.06)).add(mot.mul(0.03)),
+      0.23,
+      0.42,
+    );
+    caliper.clearcoatNode = clamp(float(0.92).add(coat.mul(0.04)), 0.86, 1.0);
+    caliper.clearcoatRoughnessNode = clamp(float(0.07).add(coat.abs().mul(0.03)), 0.04, 0.12);
+    caliper.clearcoatNormalNode = normalize(
+      normalView.add(vec3(dFdx(coat).mul(0.04), dFdy(coat).mul(0.04), 0.0)),
+    );
+    attachEnvironment(caliper, environment, 1.0);
   }
 
   const exhaust = new MeshStandardNodeMaterial({
-    color: new Color(0x9aa0a8),
-    metalness: 0.95,
-    roughness: 0.18,
+    color: new Color(0xa8aeb6),
+    metalness: 1.0,
+    roughness: 0.14,
   });
   exhaust.name = 'exhaust';
   {
     const p = positionLocal;
     // Heat tint runs along local Z from the inlet (0) to the tip of each exhaust shell.
     const heat = smoothstep(0.015, 0.19, p.z);
-    const titanium = color(0x9da2a8);
-    const straw = color(0xb08d5e);
-    const violet = color(0x6a4c8c);
-    const blue = color(0x3f5fa8);
-    const tint = mix(mix(straw, violet, smoothstep(0.15, 0.6, heat)), blue, smoothstep(0.55, 0.95, heat));
-    exhaust.colorNode = mix(titanium, tint, smoothstep(0.08, 0.85, heat).mul(0.78));
-    exhaust.roughnessNode = float(0.16).add(heat.mul(0.06));
-    attachEnvironment(exhaust, environment, 1.3);
+    const temp = smoothstep(0.15, 0.95, heat);
+    const brushed = mx_noise_float(vec3(p.x.mul(160.0), p.y.mul(160.0), p.z.mul(28.0)));
+    const titanium = mix(color(0x9da4ab), color(0xc2c8cf), brushed.mul(0.2).add(0.5));
+    const straw = color(0xc29a64);
+    const violet = color(0x6c4f9c);
+    const blue = color(0x3e63b4);
+    const tint = mix(mix(straw, violet, smoothstep(0.15, 0.6, temp)), blue, smoothstep(0.55, 0.95, temp));
+    exhaust.colorNode = mix(titanium, tint, smoothstep(0.08, 0.85, temp).mul(0.78));
+    exhaust.roughnessNode = clamp(
+      float(0.115).add(heat.mul(0.08)).add(brushed.abs().mul(0.025)),
+      0.09,
+      0.28,
+    );
+    attachEnvironment(exhaust, environment, 1.0);
   }
 
   return { paint, carbon, glass, chrome, rubber, rim, brake, interior, lens, lensRear, caliper, exhaust };
