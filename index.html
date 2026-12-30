@@ -7,12 +7,12 @@
     <link rel="icon" href="data:," />
     <style>
       :root {
-        --ink: #f1ece2;
-        --muted: #a8b0ba;
+        --ink: #f4efe6;
+        --muted: #bcc4ce;
         --accent: #6f9bff;
         --warm: #ffb36b;
-        --panel: rgba(8, 11, 16, 0.74);
-        --line: rgba(255, 255, 255, 0.15);
+        --panel: rgba(7, 10, 15, 0.66);
+        --line: rgba(255, 255, 255, 0.12);
         --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
         --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       }
@@ -164,88 +164,87 @@
       }
       .hud-tl {
         position: absolute;
-        top: 20px;
-        left: 20px;
-        padding: 14px 18px 14px;
-        min-width: 244px;
+        top: 12px;
+        left: 12px;
+        padding: 9px 11px;
+        min-width: 146px;
       }
-      .speed-row { display: flex; align-items: baseline; gap: 8px; }
+      .speed-row { display: flex; align-items: baseline; gap: 5px; }
       #speed {
         font-family: var(--mono);
-        font-size: 62px;
-        font-weight: 650;
+        font-size: 36px;
+        font-weight: 600;
         line-height: 0.95;
         letter-spacing: -0.03em;
         font-variant-numeric: tabular-nums;
       }
-      .unit { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
+      .unit { font-family: var(--mono); font-size: 9.5px; color: var(--muted); letter-spacing: 0.08em; }
       .gear-row {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-top: 10px;
-        padding-top: 10px;
+        gap: 7px;
+        margin-top: 6px;
+        padding-top: 6px;
         border-top: 1px solid var(--line);
       }
       .gear-box {
         display: flex;
         align-items: baseline;
-        gap: 6px;
-        padding: 2px 10px 3px;
-        border: 1px solid rgba(111, 155, 255, 0.55);
+        gap: 4px;
+        padding: 1px 6px 2px;
+        border: 1px solid rgba(111, 155, 255, 0.45);
         background: rgba(111, 155, 255, 0.12);
       }
       #gear {
         font-family: var(--mono);
-        font-size: 26px;
+        font-size: 17px;
         font-weight: 700;
         color: #cfe0ff;
         line-height: 1.05;
       }
-      .gear-label { font-size: 10px; letter-spacing: 0.18em; color: var(--muted); }
+      .gear-label { font-size: 9px; letter-spacing: 0.14em; color: var(--muted); }
       #mode {
-        font-size: 11px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
+        font-size: 9.5px;
+        letter-spacing: 0.04em;
         color: var(--warm);
         margin-left: auto;
         text-align: right;
-        line-height: 1.35;
+        line-height: 1.3;
       }
-      .rpm-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-      .rpm-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.12); }
+      .rpm-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+      .rpm-track { flex: 1; height: 3px; min-width: 48px; background: rgba(255, 255, 255, 0.12); }
       #rpm-bar { height: 100%; width: 0%; background: var(--ink); }
       #rpm-bar.redline { background: #ff6f55; }
-      #rpm { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 78px; text-align: right; }
+      #rpm { font-family: var(--mono); font-size: 9.5px; color: var(--muted); min-width: 58px; text-align: right; }
 
       .hud-tr {
         position: absolute;
-        top: 20px;
-        right: 20px;
-        padding: 12px 16px;
-        min-width: 250px;
-        max-width: 340px;
+        top: 12px;
+        right: 12px;
+        padding: 8px 9px;
+        width: 216px;
+        max-width: calc(100vw - 24px);
         text-align: right;
       }
-      .car-title { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 650; margin: 0 0 2px; }
-      .car-sub { font-size: 11px; color: var(--muted); margin: 0 0 10px; }
+      .car-title { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 650; margin: 0 0 1px; }
+      .car-sub { font-size: 9px; color: var(--muted); margin: 0 0 6px; line-height: 1.35; }
       .stat-grid {
         display: grid;
-        grid-template-columns: auto auto;
-        gap: 4px 14px;
+        grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 2px 8px;
         font-family: var(--mono);
-        font-size: 12px;
-        justify-content: end;
+        font-size: 9.5px;
+        line-height: 1.35;
         text-align: right;
-        padding-top: 10px;
+        padding-top: 5px;
         border-top: 1px solid var(--line);
       }
-      .stat-grid dt { color: var(--muted); margin: 0; }
-      .stat-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+      .stat-grid dt { color: var(--muted); margin: 0; text-align: left; }
+      .stat-grid dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
       .quality-control {
         pointer-events: auto;
-        margin-top: 10px;
-        padding-top: 10px;
+        margin-top: 6px;
+        padding-top: 6px;
         border-top: 1px solid var(--line);
         text-align: left;
       }
@@ -253,33 +252,33 @@
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 12px;
+        gap: 8px;
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 9.5px;
         color: var(--muted);
       }
       #quality-tier {
         color: var(--ink);
-        font-size: 12px;
-        letter-spacing: 0.03em;
+        font-size: 9.5px;
+        letter-spacing: 0.02em;
         font-variant-numeric: tabular-nums;
       }
       .quality-buttons {
         display: flex;
-        gap: 4px;
-        margin-top: 8px;
+        gap: 3px;
+        margin-top: 4px;
       }
       .quality-btn {
         flex: 1;
         appearance: none;
         border: 1px solid var(--line);
-        background: rgba(255, 255, 255, 0.04);
+        background: rgba(255, 255, 255, 0.03);
         color: var(--muted);
         font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: 0.12em;
+        font-size: 9px;
+        letter-spacing: 0.1em;
         text-transform: uppercase;
-        padding: 6px 8px;
+        padding: 3px 5px;
         cursor: pointer;
         transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
       }
@@ -288,9 +287,9 @@
         color: var(--ink);
       }
       .quality-btn[aria-pressed="true"] {
-        background: rgba(111, 155, 255, 0.18);
-        border-color: rgba(111, 155, 255, 0.65);
-        color: #cfe0ff;
+        background: rgba(111, 155, 255, 0.28);
+        border-color: rgba(111, 155, 255, 0.8);
+        color: #e8efff;
       }
       .quality-btn:focus-visible {
         outline: 2px solid var(--accent);
@@ -299,11 +298,11 @@
       .quality-foot {
         display: flex;
         justify-content: space-between;
-        margin-top: 7px;
-        padding-top: 7px;
+        margin-top: 4px;
+        padding-top: 4px;
         border-top: 1px solid var(--line);
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 9.5px;
         color: var(--muted);
       }
       #resolution-scale {
@@ -311,41 +310,40 @@
         font-variant-numeric: tabular-nums;
       }
       .hud-notice {
-        margin: 10px 0 0;
-        padding-top: 9px;
+        margin: 5px 0 0;
+        padding-top: 5px;
         border-top: 1px solid var(--line);
-        font-size: 11px;
-        line-height: 1.4;
+        font-size: 9px;
+        line-height: 1.35;
         color: var(--muted);
       }
 
       .hud-bl {
         position: absolute;
-        left: 20px;
-        bottom: 20px;
-        padding: 11px 15px;
-        font-size: 12px;
-        line-height: 1.75;
+        left: 12px;
+        bottom: 12px;
+        padding: 7px 10px;
+        font-size: 10px;
+        line-height: 1.55;
         color: var(--ink);
-        max-width: 430px;
+        max-width: 360px;
       }
       .hud-bl .k {
-        display: inline-block;
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 9px;
         color: #cfe0ff;
-        min-width: 56px;
       }
-      .hud-bl .sep { color: var(--muted); padding: 0 4px; }
+      .hud-bl .sep { color: var(--muted); padding: 0 3px; }
       .hud-br {
         position: absolute;
-        right: 20px;
-        bottom: 20px;
+        right: 12px;
+        bottom: 12px;
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 10px;
         color: var(--muted);
         text-align: right;
-        line-height: 1.6;
+        line-height: 1.4;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
       }
       #pause-overlay {
         position: fixed;
@@ -422,10 +420,9 @@
       </div>
 
       <div class="hud-bl panel">
-        <div><span class="k">W / S</span>throttle / brake <span class="sep">·</span> <span class="k">A / D</span>steer</div>
-        <div><span class="k">Q / E</span>shift down / up <span class="sep">·</span> <span class="k">1-7 / 0</span>gear / neutral <span class="sep">·</span> <span class="k">X</span>clutch</div>
-        <div><span class="k">T</span>Scenic Cruise <span class="sep">·</span> <span class="k">C</span>camera <span class="sep">·</span> <span class="k">P</span>pause <span class="sep">·</span> <span class="k">R</span>reset to shore</div>
-        <div><span class="k">V</span>quality tier <span class="sep">·</span> or use the quality buttons in the top right panel</div>
+        <div><span class="k">W/S</span> throttle/brake <span class="sep">·</span> <span class="k">A/D</span> steer</div>
+        <div><span class="k">Q/E</span> shift <span class="sep">·</span> <span class="k">1-7/0</span> gear/neutral <span class="sep">·</span> <span class="k">X</span> clutch <span class="sep">·</span> <span class="k">T</span> Scenic Cruise</div>
+        <div><span class="k">C</span> camera <span class="sep">·</span> <span class="k">P/Esc</span> pause <span class="sep">·</span> <span class="k">R</span> reset <span class="sep">·</span> <span class="k">V</span> quality</div>
       </div>
 
       <div class="hud-br">
